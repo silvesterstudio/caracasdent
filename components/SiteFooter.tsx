@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { watchSectionScroll } from "./watchSectionScroll";
 
 /**
  * SiteFooter — the coral footer rises within its own dark section: pulled up
@@ -73,10 +74,10 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
     const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
     const update = () => {
-      const el = rootRef.current;
-      if (!el) return;
       // Flatten the dome across the footer's ENTIRE reveal — from first
       // appearing at the viewport bottom (top = vh) to resting at its settled
       // position. For a footer SHORTER than the viewport the settled top is not
@@ -90,24 +91,7 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
       el.style.borderTopLeftRadius = "50% " + curve + "px";
       el.style.borderTopRightRadius = "50% " + curve + "px";
     };
-    let raf = 0;
-    const onScroll = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        update();
-      });
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    const t = setTimeout(update, 200);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-      clearTimeout(t);
-    };
+    return watchSectionScroll(el, update);
   }, []);
 
 

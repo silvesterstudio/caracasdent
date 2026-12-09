@@ -172,6 +172,7 @@ export default function EchipaSection({
   useEffect(() => {
     let rootTop = 0;
     let total = 0;
+    let lastProgress = -1;
     const measure = () => {
       const root = rootRef.current;
       if (!root) return;
@@ -201,9 +202,9 @@ export default function EchipaSection({
 
     const update = () => {
       if (!rootRef.current) return;
-      const y = window.scrollY;
-      let p = total > 0 ? (y - rootTop) / total : 0;
-      p = cl(p);
+      const p = total > 0 ? cl((window.scrollY - rootTop) / total) : 0;
+      if (p === lastProgress) return;
+      lastProgress = p;
 
       // back-to-back wipes (no dead scroll between them — per user, "fluid"):
       // hold Dr.1 to 0.10, wipe 2 in over 0.10–0.45, wipe 3 in over 0.45–0.80,

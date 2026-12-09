@@ -969,18 +969,3 @@ button:hover > .cd-roll > span,
     gap: 14px !important;
   }
 }
-
-/* collage image pop: zoom out from 120% to 100% over the first ~2s on appear */
-@keyframes cd-pop {
-  0% {
-    opacity: 0;
-    transform: scale(1.2);
-  }
-  12% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}

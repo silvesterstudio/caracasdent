@@ -13,15 +13,9 @@ import SiteFooter from "./SiteFooter";
 /**
  * CaracasHero — scroll-scrubbed split-screen hero for Caracaș Dental.
  *
- * Performance model (this is why it stays smooth alongside Lenis):
- *   • The split is animated with transform ONLY — the media is full-bleed and
- *     the left panel slides off with translateX (compositor), instead of the
- *     old per-frame `width` animation (which forced a full re-layout each frame).
- *   • Layout reads (offsetTop/offsetHeight) are cached and only refreshed on
- *     resize, so the scroll frame never forces a synchronous reflow.
- *   • The expensive per-frame work (title clip-path, the ~N-char reveal loop,
- *     the doctor-carousel clip wipes, the bridge box morph) is gated to the
- *     scroll window where it's actually visible.
+ * Scroll progress drives the hero parallax and the Cine panel. The driver
+ * caches layout measurements and updates only the text rows whose reveal has
+ * advanced. Collage animations run without a layout read to restart them.
  */
 
 // The site uses exactly TWO typefaces, nothing else:
@@ -941,16 +935,12 @@ export default function CaracasHero({
   // scroll speed. Because post-unpin scrolling is ALSO 1×, the panel's velocity is continuous
   // through the release and the end-of-section BUMP disappears entirely.
   scrubHeight = 210,
-  marqueeTravel = 430,
   // blush, matching the left panel — so the framed video card's surround reads as the
   // same sheet as the panel (no seam around the card).
   panelColor = LIGHT,
 }: CaracasHeroProps) {
   const [lang, setLang] = useState<"ro" | "ru">("ro");
   const [menuOpen, setMenuOpen] = useState(false);
-  // mirror for the scroll driver: while the menu sheet is open the header must render its
-  // "over dark" look (transparent bg, white ink) and stay shown, whatever the scroll state.
-  const menuOpenRef = useRef(false);
   const t = COPY[lang];
   const marqueeWords = t.marquee.split(" ");
   const marqueeLast = marqueeWords[marqueeWords.length - 1];
@@ -959,6 +949,7 @@ export default function CaracasHero({
 
   // ── refs ─────────────────────────────────────────────────────────────────
   const rootRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const mediaWrapRef = useRef<HTMLDivElement>(null);
   const mediaInnerRef = useRef<HTMLDivElement>(null);
@@ -968,7 +959,6 @@ export default function CaracasHero({
   // as one unit while the video takes over the full screen
   const videoUiRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLDivElement>(null);
-  const marqueeRef = useRef<HTMLDivElement>(null);
   const marqueeLastRef = useRef<HTMLSpanElement>(null);
   const goalRef = useRef<HTMLDivElement>(null);
   const imgsRef = useRef<Array<HTMLDivElement | null>>([]);
@@ -988,10 +978,6 @@ export default function CaracasHero({
   // Echipa's Dr. 1 image element (kept for the prop interface; it's now simply the
   // static carousel base — the old pin-and-grow hand-off was removed).
   const echDr1Ref = useRef<HTMLDivElement>(null);
-  const imgShownRef = useRef<boolean[]>([]);
-  const forceRevealRef = useRef(false);
-  const updateRef = useRef<() => void>(() => {});
-  const measureRef = useRef<() => void>(() => {});
 
   // ── paragraph → per-word / per-character spans. The words keep whole on their
   //    line (nowrap) while every character darkens grey→ink in reading order as
@@ -1071,40 +1057,43 @@ export default function CaracasHero({
   // ── scroll driver ─────────────────────────────────────────────────────────
   useEffect(() => {
     const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+    const root = rootRef.current;
+    const frame = frameRef.current;
+    if (!root || !frame) return;
 
-    // cached layout metrics — refreshed on resize only, never on scroll
+    // The browser releases the pin using the height of the sticky frame.
+    // On mobile, the address bar can give window.innerHeight a different value.
     let total = 0;
     let rootTop = 0;
-    let marqueeStopVw = -300; // where the marquee freezes: last word at the left edge
-    // scrollbar width (innerWidth includes it, but the visible viewport / clientWidth does not).
-    // The video card's insets are in vw, so without this the RIGHT gap would be scrollbar-px
-    // narrower than the LEFT gap. We add it back to the right inset to keep the gaps symmetric.
-    let sbw = 0;
+    let frameWidth = 0;
+    let frameHeight = 0;
     // row-synced reveal: which visual row each paragraph char is in, and the scroll
     // point at which each row's top enters the viewport (so a row finishes revealing
     // exactly as the next row appears below it).
-    let rowOf: number[] = [];
     let rowStartChar: number[] = [];
     let rowLen: number[] = [];
     let pVis: number[] = [];
     let pVisEnd = 0.22;
     let numRows = 0;
-    const measure = () => {
-      const root = rootRef.current;
-      if (!root) return;
+    let lastProgress = -1;
+    let revealState = "";
+    const prevOpac: number[] = [];
+    const lastRowCursor: number[] = [];
+    const measure = (width: number, H: number) => {
+      frameWidth = width;
+      frameHeight = H;
       rootTop = root.offsetTop;
-      total = root.offsetHeight - window.innerHeight;
-      sbw = window.innerWidth - document.documentElement.clientWidth;
-      // stop with the phrase's right edge (end of the last word) at the right wall
-      const m = marqueeRef.current;
-      if (m) marqueeStopVw = 97 - (m.offsetWidth / window.innerWidth) * 100;
+      total = root.offsetHeight - H;
+      lastProgress = -1;
+      revealState = "";
+      lastRowCursor.length = 0;
 
       // auto-fit the goal chunk so it ALWAYS fits one viewport height (it fills the
       // column on tall screens and shrinks just enough on wide/short ones). The
       // "Cine suntem?" heading is NOT synced to it — it keeps the shared section-title
       // clamp so it matches "Ce oferim?" exactly (per user).
       const ch = chunkRef.current;
-      const H = window.innerHeight;
+      const isMobile = width <= 860;
       // ── MOBILE (≤860) auto-fit: the chunk fills the space between its own top
       //    and the TOP EDGE OF THE SQUARE COLLAGE, so the paragraph's last row
       //    lands just above the photo instead of floating with dead space under
@@ -1114,7 +1103,7 @@ export default function CaracasHero({
       //    (1:1 aspect-ratio, bottom-pinned) — we only READ it here, so there's
       //    no circular dependency. Residual row-jump slack is taken up by a
       //    line-height stretch, the same trick the desktop branch uses below. ──
-      if (ch && H > 0 && window.innerWidth <= 860) {
+      if (ch && H > 0 && isMobile) {
         const colM = collageAreaRef.current;
         const GAP = 14; // breathing room between the last row and the photo
         const avail = colM ? colM.offsetTop - ch.offsetTop - GAP : H * 0.4;
@@ -1187,16 +1176,12 @@ export default function CaracasHero({
       //    can pace each row to FINISH exactly as the next row rises into view below. ──
       const chs = charsRef.current;
       if (chs.length && H > 0) {
-        rowOf = new Array(chs.length).fill(0);
         rowStartChar = [];
         const rowTops: number[] = [];
         let curTop: number | null = null;
         for (let i = 0; i < chs.length; i++) {
           const el = chs[i];
-          if (!el) {
-            rowOf[i] = Math.max(0, rowStartChar.length - 1);
-            continue;
-          }
+          if (!el) continue;
           const ot = el.offsetTop;
           // tolerance 12px (was 6): the italic serif words sit in a slightly taller box at
           // 1.05em, so same-row chars can differ by up to ~6-7px at the largest font sizes
@@ -1205,7 +1190,6 @@ export default function CaracasHero({
             rowTops.push(ot);
             curTop = ot;
           }
-          rowOf[i] = rowStartChar.length - 1;
         }
         numRows = rowStartChar.length;
         rowLen = [];
@@ -1236,7 +1220,7 @@ export default function CaracasHero({
         // ("already revealed"). Re-pace: hold at grey until the WHOLE chunk is on
         // screen, then sweep the rows across the remaining scrub, so the reveal is
         // the thing you watch while the panel is up.
-        if (window.innerWidth <= 860 && numRows > 0 && ch) {
+        if (isMobile && numRows > 0 && ch) {
           const gpAll = Math.min(1, (ch.offsetTop + ch.offsetHeight) / H);
           const pStart = 0.091 + gpAll * 0.909;
           const pEnd = 0.985;
@@ -1263,52 +1247,28 @@ export default function CaracasHero({
       }
     };
 
-    let revealState = "";
-    // last opacity written per char, so the reveal loop only touches the DOM for
-    // chars whose value actually changed this frame (the moving wave band is a
-    // couple dozen chars, not the whole ~230-char paragraph) — this avoids a
-    // per-frame style-recalc storm across every span.
-    let prevOpac: number[] = [];
     // per-frame write guards — skip identical transform writes while the section is
     // outside the scrub. Behaviour-neutral (motion is unchanged); just avoids redundant
     // style writes on idle/pinned frames.
     let lastSlicePar = "";
     let lastContainerGp = -1;
+    const collagePops: Array<Animation | undefined> = [];
 
     const update = () => {
-      if (!rootRef.current) return;
       const y = window.scrollY;
-      let p = total > 0 ? (y - rootTop) / total : 0;
-      p = cl(p);
+      const p = total > 0 ? cl((y - rootTop) / total) : 0;
+      if (p === lastProgress) return;
+      lastProgress = p;
       scrollPRef.current = p;
 
-      // 1. HEADER: fully static now — fixed in place, transparent, always-white elements over
-      //    a black gradient scrim (rendered in the JSX). No scroll-driven appearance changes,
-      //    no auto-hide. Nothing to drive per-frame.
-      // The video does NOT pan horizontally (removed). It only drifts UP as the section rises
-      // over it; the hero text drifts up too but SLOWER (0.7×) so it lags behind = depth.
-      // The rise is LINEAR and, crucially, moves at EXACTLY 1× scroll speed: with total=110vh,
-      // gp spans p 0.091 → 1.0, i.e. 100vh of panel travel over 100vh of scroll. The panel's
-      // velocity is therefore identical before and after the sticky releases (both 1×), so the
-      // hand-over to normal scrolling is seamless — no bump, no dead stop, no speed change.
-      const goalRise = cl((p - 0.091) / 0.909);
-      const gp = goalRise;
+      // With the default 110vh of pinned scroll, the Cine panel holds for 10vh
+      // and then rises at the same speed it will travel after the pin releases.
+      const gp = cl((p - 0.091) / 0.909);
       const par = gp * 40;
-      // container parallax — guarded on gp so nothing is written per frame while the
-      // section is outside the scrub (gp pinned at 0 or 1). Three functions of gp:
-      //   1. video drifts UP as the section rises over it;
-      //   2. hero text overlay drifts up too but slower (0.7×) — lags behind = depth;
-      //   5. the goal section (title + collage + chunk) rises from the bottom as the
-      //      marquee stops, then scrolls away when the sticky scrub container ends.
       if (gp !== lastContainerGp) {
         lastContainerGp = gp;
         if (mediaWrapRef.current) mediaWrapRef.current.style.transform = "translateY(-" + par.toFixed(2) + "vh)";
         if (videoUiRef.current) videoUiRef.current.style.transform = "translateY(-" + (par * 0.7).toFixed(2) + "vh)";
-        // rises across the WHOLE scrub (reaches place at p=1), SAME on mobile and desktop.
-        // The chunk's letter-by-letter reveal is paced to this rate (pVis in measure()), so
-        // the text finishes framing exactly as the reveal begins and then sweeps WITH scroll
-        // progress. Do NOT shortcut this rise — an early frame-then-hold leaves the chunk
-        // sitting grey, then reveals in a late rush (breaks the scroll-linked reveal).
         if (goalRef.current) goalRef.current.style.transform = "translateY(" + ((1 - gp) * 100).toFixed(3) + "%)";
       }
 
@@ -1319,16 +1279,9 @@ export default function CaracasHero({
       const chars = charsRef.current;
       const N = chars.length;
       if (N && numRows > 0) {
-        if (forceRevealRef.current) {
-          revealState = "";
-          forceRevealRef.current = false;
-          prevOpac = []; // spans were recreated (lang switch) — drop the stale cache
-        }
-        // (re)build the per-char cache whenever it's empty or the length changed
-        if (prevOpac.length !== N) prevOpac = new Array(N).fill(-1);
         // write a char's opacity only when it actually moved (>1 unit at 3-dp)
         const setOpac = (i: number, v: number) => {
-          if (Math.abs(v - prevOpac[i]) < 0.001) return;
+          if (Math.abs(v - (prevOpac[i] ?? -1)) < 0.001) return;
           const el = chars[i];
           if (el) el.style.opacity = v.toFixed(3);
           prevOpac[i] = v;
@@ -1336,30 +1289,26 @@ export default function CaracasHero({
         if (p <= pVis[0]) {
           if (revealState !== "before") {
             for (let i = 0; i < N; i++) setOpac(i, 0.2);
+            lastRowCursor.length = 0;
             revealState = "before";
           }
         } else if (p >= pVisEnd) {
           if (revealState !== "after") {
             for (let i = 0; i < N; i++) setOpac(i, 1);
+            lastRowCursor.length = 0;
             revealState = "after";
           }
         } else {
           revealState = "during";
-          for (let i = 0; i < N; i++) {
-            const k = rowOf[i];
+          for (let k = 0; k < numRows; k++) {
             const rs = pVis[k];
             const re = k + 1 < numRows ? pVis[k + 1] : pVisEnd;
-            let o;
-            if (p >= re) o = 1;
-            else if (p < rs) o = 0.2;
-            else {
-              // sweep this row's chars left→right over its [appear, next-appears] window
-              const cursor = ((p - rs) / (re - rs)) * rowLen[k];
-              let frac = cursor - (i - rowStartChar[k]);
-              frac = frac < 0 ? 0 : frac > 1 ? 1 : frac;
-              o = 0.2 + 0.8 * frac;
+            const cursor = p >= re ? rowLen[k] : p < rs ? 0 : ((p - rs) / (re - rs)) * rowLen[k];
+            if (cursor === lastRowCursor[k]) continue;
+            lastRowCursor[k] = cursor;
+            for (let i = 0; i < rowLen[k]; i++) {
+              setOpac(rowStartChar[k] + i, 0.2 + 0.8 * cl(cursor - i));
             }
-            setOpac(i, o);
           }
         }
       }
@@ -1369,32 +1318,26 @@ export default function CaracasHero({
       //    (The 4→1 FUSE and the pin-and-grow hand-off into Echipa were both removed —
       //    the collage stays 4 images, and Echipa owns its own static Dr. 1 base.)
       const imgs = imgsRef.current;
-      const shown = imgShownRef.current;
-      let restarted: HTMLElement[] | null = null;
       for (let k = 0; k < imgs.length; k++) {
         const el = imgs[k];
         if (!el) continue;
         const trig = 0.14 + k * 0.05; // spread over the (shorter) scrub so they still pop one-by-one
+        const animation = collagePops[k];
         if (p >= trig) {
-          if (!shown[k]) {
-            shown[k] = true;
-            el.style.animation = "none";
-            (restarted ||= []).push(el); // batch — restart AFTER a single shared reflow
-          }
-        } else if (shown[k]) {
-          shown[k] = false;
-          el.style.animation = "none";
-          el.style.opacity = "0";
-          el.style.transform = "scale(1.2)";
+          if (animation) continue;
+          const easing = "cubic-bezier(0.16,0.9,0.3,1)";
+          collagePops[k] = el.animate(
+            [
+              { offset: 0, opacity: 0, transform: "scale(1.2)", easing },
+              { offset: 0.12, opacity: 1, easing },
+              { offset: 1, opacity: 1, transform: "scale(1)" },
+            ],
+            { duration: 2000, fill: "both" }
+          );
+        } else if (animation) {
+          animation.cancel();
+          collagePops[k] = undefined;
         }
-      }
-      // ONE forced reflow flushes the animation:none for every strip that just crossed its
-      // trigger, then all of them restart cleanly. On a fast flick several triggers pass in
-      // the same frame; the old per-strip `void offsetWidth` did up to 4 full layouts/frame
-      // over the heavy Cine DOM — the mobile hero→Cine "hitch".
-      if (restarted) {
-        void restarted[0].offsetWidth;
-        for (const el of restarted) el.style.animation = "cd-pop 2s cubic-bezier(0.16,0.9,0.3,1) both";
       }
 
       // 8. sliced-photo parallax: all 4 strips show the SAME image, and every copy
@@ -1410,9 +1353,6 @@ export default function CaracasHero({
         for (const im of sliceImgsBRef.current) if (im) im.style.transform = slicePar;
       }
     };
-    updateRef.current = update;
-    measureRef.current = measure;
-
     const prevBodyBg = document.body.style.background;
     document.body.style.background = panelColor;
 
@@ -1424,41 +1364,34 @@ export default function CaracasHero({
         update();
       });
     };
-    let lastResizeW = window.innerWidth;
-    const onResize = () => {
-      // iOS fires resize for EVERY frame of the URL-bar collapse/expand —
-      // width unchanged, only the visual height breathes. measure() is heavy
-      // (the chunk auto-fit forces dozens of layouts), so running it on those
-      // made scrolling visibly lag on the phone; the layout is anchored to the
-      // stable 100vh frame, so height-only changes on touch need nothing.
-      // Real rotations/resizes change the width (and desktop keeps full re-measure).
-      if (window.innerWidth === lastResizeW && matchMedia("(pointer: coarse)").matches) return;
-      lastResizeW = window.innerWidth;
-      measure();
+    const refit = () => {
+      measure(frame.offsetWidth, frame.offsetHeight);
       update();
     };
-    measure();
+    refit();
+    const resize = new ResizeObserver(() => {
+      if (frame.offsetWidth !== frameWidth || frame.offsetHeight !== frameHeight) refit();
+    });
+    resize.observe(frame);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize, { passive: true });
-    update();
-    const t1 = setTimeout(() => {
-      measure();
-      update();
-    }, 120);
-    const t2 = setTimeout(() => {
-      measure();
-      update();
-    }, 480);
+    // The initial fit can run on fallback fonts. Re-fit once if the active
+    // language's fonts are still loading.
+    let active = true;
+    if (document.fonts?.status === "loading") {
+      document.fonts.ready.then(() => {
+        if (active) refit();
+      });
+    }
 
     return () => {
+      active = false;
+      resize.disconnect();
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onResize);
       if (raf) cancelAnimationFrame(raf);
-      clearTimeout(t1);
-      clearTimeout(t2);
+      collagePops.forEach((animation) => animation?.cancel());
       document.body.style.background = prevBodyBg;
     };
-  }, [marqueeTravel, panelColor]);
+  }, [lang, panelColor, scrubHeight]);
 
   // ── "Cine suntem?" slideshow: rotate the sliced photo through CINE_IMAGES.
   //    Because every strip's img spans the SAME composite space (full collage +
@@ -1471,10 +1404,13 @@ export default function CaracasHero({
   useEffect(() => {
     const WIPE = 700; // scan-line sweep duration (ms)
     const HOLD = 1500; // rest between wipes (ms) — "changes every 1.5s"
+    const hiddenClip = "inset(0 0 100% 0)";
+    const visibleClip = "inset(0 0 0% 0)";
     let front: "A" | "B" = "A";
     let idx = 0;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
+    const wipes = new Map<HTMLImageElement, Animation>();
     const preloaded = new Set<string>([CINE_IMAGES[0], CINE_IMAGES[1]]);
     const preload = (src: string) => {
       if (preloaded.has(src)) return;
@@ -1502,8 +1438,8 @@ export default function CaracasHero({
       const nextIdx = (idx + 1) % CINE_IMAGES.length;
       const nextSrc = CINE_IMAGES[nextIdx];
       for (const im of incoming) {
-        im.style.transition = "none";
-        im.style.clipPath = "inset(0 0 100% 0)"; // fully hidden; will reveal top→bottom
+        wipes.get(im)?.cancel();
+        im.style.clipPath = hiddenClip;
         im.style.zIndex = "2";
         if (im.src !== nextSrc) im.src = nextSrc;
       }
@@ -1512,10 +1448,12 @@ export default function CaracasHero({
       // the next photo is ready to paint, so the scan line never reveals a blank.
       Promise.all(incoming.map((im) => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()))).then(() => {
         if (stopped) return;
-        void incoming[0].offsetWidth; // commit the hidden clip before transitioning
         for (const im of incoming) {
-          im.style.transition = `clip-path ${WIPE}ms cubic-bezier(0.45,0,0.2,1)`;
-          im.style.clipPath = "inset(0 0 0% 0)";
+          im.style.clipPath = visibleClip;
+          wipes.set(im, im.animate(
+            [{ clipPath: hiddenClip }, { clipPath: visibleClip }],
+            { duration: WIPE, easing: "cubic-bezier(0.45,0,0.2,1)", fill: "backwards" }
+          ));
         }
         idx = nextIdx;
         front = front === "A" ? "B" : "A";
@@ -1527,6 +1465,7 @@ export default function CaracasHero({
     return () => {
       stopped = true;
       clearTimeout(timer);
+      wipes.forEach((animation) => animation.cancel());
     };
   }, []);
 
@@ -1551,28 +1490,6 @@ export default function CaracasHero({
     );
     io.observe(hd);
     return () => io.disconnect();
-  }, [lang]);
-
-  // re-apply scroll-driven styles after a language change re-renders the DOM
-  useEffect(() => {
-    imgShownRef.current = []; // re-arm the collage pops for the re-rendered nodes
-    forceRevealRef.current = true; // re-apply the reveal to the new char spans
-    measureRef.current();
-    updateRef.current();
-    // the other locale's glyph subsets (e.g. Cyrillic) may still be loading at this
-    // point, so the chunk auto-fit measured wrong metrics — re-measure once they land
-    let cancelled = false;
-    const remeasure = () => {
-      if (cancelled) return;
-      measureRef.current();
-      updateRef.current();
-    };
-    const t = setTimeout(remeasure, 150);
-    document.fonts?.ready.then(remeasure);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
   }, [lang]);
 
   const navRowText = { display: "flex", alignItems: "center" } as const;
@@ -1607,15 +1524,13 @@ export default function CaracasHero({
       // "Despre noi": the Cine suntem panel is fully risen at the END of the hero
       // scrub (p=1), i.e. one viewport above the hero root's bottom edge
       const root = rootRef.current;
-      if (root) goTo(root.offsetTop + root.offsetHeight - window.innerHeight);
+      const frame = frameRef.current;
+      if (root && frame) goTo(root.offsetTop + root.offsetHeight - frame.offsetHeight);
     } else goTo(target);
   };
 
-  // freeze the (Lenis) page scroll while the menu overlay is open, and re-run the scroll
-  // driver so the header immediately flips to / from its over-dark (transparent) look.
+  // Freeze the page while the menu overlay is open.
   useEffect(() => {
-    menuOpenRef.current = menuOpen;
-    updateRef.current();
     if (lenis) {
       if (menuOpen) lenis.stop();
       else lenis.start();
@@ -1925,11 +1840,9 @@ export default function CaracasHero({
 
     <div ref={rootRef} style={{ position: "relative", height: `${scrubHeight}vh`, background: panelColor, overflowX: "clip" }}>
       <div
-        // cd-hero-frame: ≤860 swaps the height to 100svh (globals.css) — on iOS
-        // 100vh is the LARGE viewport (URL bar collapsed), so on load the
-        // bottom-anchored headline/CTA hung below the first screen (per user's
-        // device screenshot). svh = the viewport with the bar VISIBLE; if svh is
-        // unsupported the !important rule is dropped and this 100vh still holds.
+        // The pinned frame stays at 100vh on mobile. The hero UI uses 100svh
+        // so the headline and CTA fit while the address bar is open.
+        ref={frameRef}
         className="cd-hero-frame"
         style={{
           position: "sticky",

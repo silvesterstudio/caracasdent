@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import ImageSlot from "./ImageSlot";
 import { useIsMobile } from "./useIsMobile";
+import { watchSectionScroll } from "./watchSectionScroll";
 
 
 /**
@@ -103,36 +104,23 @@ export default function ConsultationTimeline({
   const activated = useRef<boolean[]>([]);
 
   useEffect(() => {
+    const comp = compRef.current;
+    if (!comp) return;
     const update = () => {
-      const comp = compRef.current;
-      if (!comp) return;
       const r = comp.getBoundingClientRect();
-      const threshold = window.innerHeight / 2 + 4;
+      const vh = window.innerHeight;
+      const threshold = vh / 2 + 4;
 
       // red fill: from the component top down to the viewport centre — the
       // absolute-height equivalent of their fixed top-0/height-50vh bar
       const h = Math.max(0, Math.min(threshold - r.top, r.height));
-      if (barRef.current) barRef.current.style.height = h.toFixed(1) + "px";
 
       // per-item activation, latched ONCE (their Webflow reveal: scrolling
       // back up does not un-highlight) — both side columns 0.25 → 1, name and
-      // square grey → red, image veil 0.65 → 0.35. The styles are re-written on
-      // every tick (idempotent) so a React re-render can't strand a stale value.
+      // square grey → red, image veil 0.65 → 0.35.
       colRefs.current.forEach((col, i) => {
-        if (!col) return;
-        if (!activated.current[i] && col.getBoundingClientRect().top <= threshold + 1) {
+        if (col && !activated.current[i] && col.getBoundingClientRect().top <= threshold + 1) {
           activated.current[i] = true;
-        }
-        if (activated.current[i]) {
-          const rc = rightColRefs.current[i];
-          const n = nameRefs.current[i];
-          const s = squareRefs.current[i];
-          const v = veilRefs.current[i];
-          col.style.opacity = "1";
-          if (rc) rc.style.opacity = "1";
-          if (n) n.style.color = ACCENT;
-          if (s) s.style.background = ACCENT;
-          if (v) v.style.opacity = String(VEIL_ACTIVE);
         }
       });
 
@@ -140,36 +128,36 @@ export default function ConsultationTimeline({
       // static top is the ITEM top; the transform carries it down as the item
       // travels viewport-bottom → out-of-view, so it scrolls ~15% slower.
       // Runs on BOTH layouts — per user the phone gets the desktop stage.
-      const vh = window.innerHeight;
       const drift = DRIFT_VW * window.innerWidth;
-      itemRefs.current.forEach((it, i) => {
+      const offsets = itemRefs.current.map((it, i) => {
         const img = imgRefs.current[i];
         if (!it || !img) return;
         const ir = it.getBoundingClientRect();
         const travel = vh + img.offsetHeight;
         const p = travel > 0 ? Math.max(0, Math.min(1, (vh - ir.top) / travel)) : 0;
-        img.style.transform = `translate(-50%, ${(p * drift).toFixed(1)}px)`;
+        return (p * drift).toFixed(1);
       });
-    };
 
-    let raf = 0;
-    const onScroll = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        update();
+      // Finish the geometry reads before applying the rail, image and text styles.
+      if (barRef.current) barRef.current.style.height = h.toFixed(1) + "px";
+      colRefs.current.forEach((col, i) => {
+        if (!col || !activated.current[i]) return;
+        const rc = rightColRefs.current[i];
+        const n = nameRefs.current[i];
+        const s = squareRefs.current[i];
+        const v = veilRefs.current[i];
+        col.style.opacity = "1";
+        if (rc) rc.style.opacity = "1";
+        if (n) n.style.color = ACCENT;
+        if (s) s.style.background = ACCENT;
+        if (v) v.style.opacity = String(VEIL_ACTIVE);
+      });
+      offsets.forEach((offset, i) => {
+        const img = imgRefs.current[i];
+        if (img && offset !== undefined) img.style.transform = `translate(-50%, ${offset}px)`;
       });
     };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll, { passive: true });
-    const t = setTimeout(update, 250);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-      clearTimeout(t);
-    };
+    return watchSectionScroll(comp, update);
   }, [steps, isM]);
 
   return (
