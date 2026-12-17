@@ -7,22 +7,12 @@ import { watchSectionScroll } from "./watchSectionScroll";
 
 const FOOT_BG = "#eb7180"; // brand coral — footer background
 const LIGHT = "#fdf0f2"; // blush content on the coral footer (site-wide: no pure white)
-const MUTED = "rgba(253,240,242,0.66)";
-const FAINT = "rgba(253,240,242,0.5)";
-const LINE = "rgba(253,240,242,0.26)";
-const FONT = "var(--sans)";
 
 export type FooterCopy = {
-  appointmentTitle: string;
-  appointmentBody: string;
-  callAction: string;
   contactTitle: string;
   address: string;
-  mapLabel: string;
   scheduleTitle: string;
   schedule: { days: string; time: string }[];
-  motto: string;
-  quote: string;
   copyright: string;
   privacy: string;
   credit: string;
@@ -44,7 +34,7 @@ function Roll({ text }: { text: string }) {
 }
 
 export default function SiteFooter({ footer, serif }: { footer: FooterCopy; serif: string }) {
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const el = rootRef.current;
@@ -68,20 +58,13 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
   }, []);
 
 
-  const colTitle: React.CSSProperties = {
-    fontFamily: FONT,
-    fontSize: "clamp(13px,0.95vw,16px)",
-    fontWeight: 400,
-    color: FAINT,
-    margin: "0 0 clamp(24px,3vh,40px)",
-  };
-
   return (
     // the footer sits DIRECTLY under the timeline, pulled up by just the dome
     // height so its curved top overlaps the timeline's dark tail (the cut
     // corners reveal that ink). No tall rise-space → no empty gap. The convex
     // top flattens as you scroll in (see the effect above).
-    <div
+    <footer
+      className="cd-footer"
       ref={rootRef}
       style={{
         position: "relative",
@@ -91,15 +74,9 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
         borderTopLeftRadius: "50% 130px",
         borderTopRightRadius: "50% 130px",
         willChange: "border-radius",
-        // the dome only dips at the SIDES — the centered logo can sit well inside
-        // the dome strip, so only half the dome height of top padding is needed
-        padding: `${DOME * 0.5}px 5% clamp(30px,5vh,60px)`,
-        display: "flex",
-        flexDirection: "column",
       }}
     >
-      {/* logo (smile) centered — larger, with a big gap to the content below */}
-      <div className="cd-foot-logo" style={{ display: "flex", justifyContent: "center", marginBottom: "clamp(60px,11vh,140px)" }}>
+      <div className="cd-foot-logo">
         {/* logo tinted to blush (not pure white) via a mask, so it matches
             the site-wide no-white rule; aspect from the SVG viewBox 834×346 */}
         <div
@@ -122,26 +99,39 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
         />
       </div>
 
-      <div id="formular" style={{ maxWidth: "820px", margin: "0 auto", width: "100%" }}>
-        <h2
-          style={{
-            fontFamily: serif,
-            fontStyle: "italic",
-            fontWeight: 500,
-            fontSize: "clamp(36px,3.6vw,58px)",
-            lineHeight: 0.95,
-            letterSpacing: "-0.03em",
-            color: LIGHT,
-            margin: "0 0 clamp(28px,4vh,44px)",
-            maxWidth: "14ch",
-          }}
-        >
-          {footer.appointmentTitle}
-        </h2>
-        <p className="cd-appointment-copy">{footer.appointmentBody}</p>
-        <a className="cd-solid-action" href={CLINIC_TEL}>{footer.callAction} {CLINIC_PHONE}</a>
+      <div id="formular" className="cd-foot-locs">
+        <section>
+          <h2 style={{ fontFamily: serif }}>{footer.contactTitle}</h2>
+          <a className="cd-foot-phone" href={CLINIC_TEL}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+              <path d="M5 3h3l2 5-2 2a15 15 0 0 0 6 6l2-2 5 2v3a2 2 0 0 1-2 2C11 21 3 13 3 5a2 2 0 0 1 2-2Z" />
+            </svg>
+            {CLINIC_PHONE}
+          </a>
+          <a href={CLINIC_MAP_URL} target="_blank" rel="noreferrer">
+            {footer.address} <span aria-hidden>↗</span>
+          </a>
+          <a href={`mailto:${CLINIC_EMAIL}`}><Roll text={CLINIC_EMAIL} /></a>
+        </section>
+        <section>
+          <h2 style={{ fontFamily: serif }}>{footer.scheduleTitle}</h2>
+          <dl>
+            {footer.schedule.map(({ days, time }) => (
+              <div key={days}>
+                <dt>{days}</dt>
+                <dd>{time}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
 
-        <div style={{ display: "flex", gap: "12px", marginTop: "clamp(24px,3.6vh,44px)" }}>
+      <div className="cd-foot-bar">
+        <div className="cd-foot-copy">
+          © 2026 {footer.copyright}
+          <Link href="/confidentialitate" className="cd-inline-link">{footer.privacy}</Link>
+        </div>
+        <div className="cd-foot-socials">
           {([
             {
               label: "Instagram",
@@ -159,16 +149,6 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
               rel="noreferrer"
               aria-label={s.label}
               className="cd-foot-social"
-              style={{
-                width: "52px",
-                height: "52px",
-                borderRadius: "50%",
-                background: "rgba(253,240,242,0.16)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: LIGHT,
-              }}
             >
               <svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
                 <path d={s.d} />
@@ -176,93 +156,10 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
             </a>
           ))}
         </div>
-      </div>
-
-      {/* ── lower block: contact · orar · motto — the clinic's real details ── */}
-      <div className="cd-foot-lower" style={{ width: "100%", marginTop: "clamp(64px,12vh,150px)" }}>
-        <div>
-          <div className="cd-foot-locs">
-            {/* Detalii de contact */}
-            <div>
-              <div style={colTitle}>{footer.contactTitle}</div>
-              <div style={{ fontFamily: FONT, fontSize: "clamp(14px,1.05vw,17px)", fontWeight: 600, lineHeight: 1.45, color: LIGHT, marginBottom: "clamp(14px,1.8vh,22px)" }}>
-                {footer.address}
-              </div>
-              <a
-                href={CLINIC_TEL}
-                style={{ fontFamily: FONT, fontSize: "clamp(15px,1.15vw,19px)", fontWeight: 600, color: LIGHT, display: "inline-block", marginBottom: "clamp(10px,1.4vh,16px)" }}
-              >
-                {CLINIC_PHONE}
-              </a>
-              <br />
-              <a
-                href={`mailto:${CLINIC_EMAIL}`}
-                style={{ fontFamily: FONT, fontSize: "clamp(13px,0.95vw,15px)", fontWeight: 500, color: LIGHT, display: "inline-block", marginBottom: "clamp(14px,2vh,24px)" }}
-              >
-                {CLINIC_EMAIL}
-              </a>
-              <br />
-              <a
-                href={CLINIC_MAP_URL}
-                target="_blank"
-                rel="noreferrer"
-                style={{ fontFamily: FONT, fontSize: "clamp(13px,0.95vw,15px)", fontWeight: 600, color: LIGHT, textDecoration: "underline", textUnderlineOffset: "4px" }}
-              >
-                <Roll text={footer.mapLabel} />
-              </a>
-            </div>
-
-            {/* Orarul săptămânii */}
-            <div>
-              <div style={colTitle}>{footer.scheduleTitle}</div>
-              <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", columnGap: "18px", rowGap: "8px", fontFamily: FONT, fontSize: "clamp(13px,0.95vw,15px)", lineHeight: 1.5 }}>
-                {footer.schedule.map((h, hi) => (
-                  <div key={hi} style={{ display: "contents" }}>
-                    <span style={{ color: FAINT, whiteSpace: "nowrap" }}>{h.days}</span>
-                    <span style={{ color: LIGHT, whiteSpace: "nowrap" }}>{h.time}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* the clinic motto + the smile quote */}
-            <div>
-              <div
-                style={{
-                  fontFamily: serif,
-                  fontStyle: "italic",
-                  fontWeight: 500,
-                  fontSize: "clamp(20px,1.7vw,28px)",
-                  lineHeight: 1.15,
-                  letterSpacing: "-0.02em",
-                  color: LIGHT,
-                  marginBottom: "clamp(14px,2vh,24px)",
-                }}
-              >
-                {footer.motto}
-              </div>
-              <div style={{ fontFamily: FONT, fontSize: "clamp(12px,0.9vw,14px)", fontWeight: 400, lineHeight: 1.55, color: MUTED, maxWidth: "30ch" }}>
-                {footer.quote}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Copyright and privacy controls */}
-      <div className="cd-foot-bar" style={{ width: "100%", marginTop: "clamp(56px,10vh,120px)", paddingTop: "clamp(24px,4vh,44px)", borderTop: `1px solid ${LINE}` }}>
-        <div className="cd-foot-copy" style={{ fontFamily: FONT, fontSize: "13px", lineHeight: 1.5, color: MUTED }}>
-          Copyright © 2026
-          <br />
-          <span style={{ color: LIGHT }}>{footer.copyright}</span>
-          <div className="cd-foot-legal">
-            <Link href="/confidentialitate" className="cd-inline-link">{footer.privacy}</Link>
-          </div>
-        </div>
         <a href="https://dentalmedia.md/" className="cd-inline-link cd-foot-credit">
           {footer.credit} DentalMedia
         </a>
       </div>
-    </div>
+    </footer>
   );
 }

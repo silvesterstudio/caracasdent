@@ -1,11 +1,9 @@
-// The footer's lower block after going 2-up on mobile: are the schedule's
-// nowrap rows ("Luni – Vineri" + "8:00 – 19:00") still fitting their column, or
-// are they spilling past it? Reports per-cell overflow at several widths.
+// Check the footer schedule at stacked and two-column widths.
 import puppeteer from "puppeteer-core";
 
 const browser = await puppeteer.launch({
-  executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-  headless: "new",
+  channel: "chrome",
+  headless: true,
   args: ["--no-sandbox", "--disable-gpu", "--hide-scrollbars"],
 });
 for (const [w, h] of [
@@ -13,7 +11,8 @@ for (const [w, h] of [
   [360, 800],
   [390, 844],
   [430, 932],
-  [560, 900],
+  [700, 900],
+  [701, 900],
   [1440, 900],
 ]) {
   const page = await browser.newPage();
@@ -31,18 +30,16 @@ for (const [w, h] of [
     if (sched) {
       const grid = sched.lastElementChild;
       schedTrack = Math.round(grid.clientWidth);
-      const cs = getComputedStyle(grid);
+      const cs = getComputedStyle(grid.firstElementChild);
       const gap = parseFloat(cs.columnGap) || 0;
-      // measure the TEXT, not the box: the time column is 1fr so its box always
-      // stretches to the remaining track and would report a perfect fit forever
       const textW = (el) => {
         const rg = document.createRange();
         rg.selectNodeContents(el);
         return rg.getBoundingClientRect().width;
       };
-      const spans = [...grid.querySelectorAll("span")];
-      for (let i = 0; i < spans.length; i += 2) {
-        const need = textW(spans[i]) + gap + textW(spans[i + 1]);
+      const labels = [...grid.querySelectorAll("dt, dd")];
+      for (let i = 0; i < labels.length; i += 2) {
+        const need = textW(labels[i]) + gap + textW(labels[i + 1]);
         worstRow = Math.max(worstRow, Math.ceil(need));
       }
     }

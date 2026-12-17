@@ -414,20 +414,14 @@ const COPY: Record<"ro" | "ru", Copy> = {
       ],
     },
     footer: {
-      appointmentTitle: "Programează-te",
-      appointmentBody: "Sună la recepție pentru a verifica disponibilitatea și a stabili o programare.",
-      callAction: "Sună la",
-      contactTitle: "Detalii de contact",
+      contactTitle: "Contact și programări",
       address: "str. Gheorghe Asachi 65, Chișinău",
-      mapLabel: "Ne găsiți aici",
-      scheduleTitle: "Orarul săptămânii",
+      scheduleTitle: "Program",
       schedule: [
         { days: "Luni – Vineri", time: "08:30 – 19:00" },
         { days: "Sâmbătă", time: "08:30 – 13:00" },
-        { days: "Duminică", time: "Zi de odihnă" },
+        { days: "Duminică", time: "Închis" },
       ],
-      motto: "Creați pentru a dărui zâmbete",
-      quote: "„Zâmbetul este fericirea care se află chiar sub nasul tău” — Tom Wilson",
       copyright: "Caracaș Dental Clinic",
       privacy: "Confidențialitate",
       credit: "Dezvoltat de",
@@ -777,20 +771,14 @@ const COPY: Record<"ro" | "ru", Copy> = {
       ],
     },
     footer: {
-      appointmentTitle: "Запишитесь на приём",
-      appointmentBody: "Позвоните в регистратуру, чтобы узнать свободное время и записаться на приём.",
-      callAction: "Позвонить",
-      contactTitle: "Контакты",
+      contactTitle: "Контакты и запись",
       address: "ул. Георге Асаки 65, Кишинёв",
-      mapLabel: "Как нас найти",
-      scheduleTitle: "Расписание недели",
+      scheduleTitle: "Часы работы",
       schedule: [
         { days: "Пн – Пт", time: "08:30 – 19:00" },
         { days: "Суббота", time: "08:30 – 13:00" },
         { days: "Воскресенье", time: "Выходной" },
       ],
-      motto: "Создано, чтобы дарить улыбки",
-      quote: "«Улыбка — это счастье прямо под твоим носом» — Том Уилсон",
       copyright: "Caracaș Dental Clinic",
       privacy: "Конфиденциальность",
       credit: "Разработано",
@@ -1022,6 +1010,8 @@ export default function CaracasHero({
 
     // The browser releases the pin using the height of the sticky frame.
     // On mobile, the address bar can give window.innerHeight a different value.
+    const nativeMotion = CSS.supports("animation-timeline: scroll(root block)") &&
+      CSS.supports("animation-range: 1px 2px");
     let total = 0;
     let rootTop = 0;
     let frameWidth = 0;
@@ -1043,6 +1033,12 @@ export default function CaracasHero({
       frameHeight = H;
       rootTop = root.offsetTop;
       total = root.offsetHeight - H;
+      if (nativeMotion) {
+        // Same pinned interval as gp below, including the initial 9.1% hold.
+        root.style.setProperty("--cine-start", `${rootTop + total * 0.091}px`);
+        root.style.setProperty("--cine-end", `${rootTop + total}px`);
+        root.classList.add("cd-scroll-motion");
+      }
       lastProgress = -1;
       revealState = "";
       lastRowCursor.length = 0;
@@ -1224,7 +1220,7 @@ export default function CaracasHero({
       // and then rises at the same speed it will travel after the pin releases.
       const gp = cl((p - 0.091) / 0.909);
       const par = gp * 40;
-      if (gp !== lastContainerGp) {
+      if (!nativeMotion && gp !== lastContainerGp) {
         lastContainerGp = gp;
         if (mediaWrapRef.current) mediaWrapRef.current.style.transform = "translateY(-" + par.toFixed(2) + "vh)";
         if (videoUiRef.current) videoUiRef.current.style.transform = "translateY(-" + (par * 0.7).toFixed(2) + "vh)";
@@ -1242,7 +1238,9 @@ export default function CaracasHero({
         const setOpac = (i: number, v: number) => {
           if (Math.abs(v - (prevOpac[i] ?? -1)) < 0.001) return;
           const el = chars[i];
-          if (el) el.style.opacity = v.toFixed(3);
+          // Crossing 1 removes the letter's stacking context and triggers layout
+          // and repaint during the sweep. Keep it stable at visually opaque alpha.
+          if (el) el.style.opacity = v >= 0.9995 ? "0.99999" : v.toFixed(3);
           prevOpac[i] = v;
         };
         if (p <= pVis[0]) {
@@ -1305,6 +1303,7 @@ export default function CaracasHero({
       //    slowly behind the fixed gaps (±36px over the rise = depth behind slits).
       // the shared photo drifts ±36px behind the fixed gaps = depth behind the slits (same
       // on mobile + desktop). Dirty-checked so the 8 imgs are written at most once per value.
+      if (nativeMotion) return;
       const slicePar = "translateY(" + ((gp - 0.5) * 72).toFixed(2) + "px)";
       if (slicePar !== lastSlicePar) {
         lastSlicePar = slicePar;
@@ -1347,6 +1346,7 @@ export default function CaracasHero({
       resize.disconnect();
       window.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
+      root.classList.remove("cd-scroll-motion");
       collagePops.forEach((animation) => animation?.cancel());
       document.body.style.background = prevBodyBg;
     };
@@ -1822,6 +1822,7 @@ export default function CaracasHero({
         {/* ── media (full-bleed, behind the sliding panel) ── */}
         <div
           ref={mediaWrapRef}
+          className="cd-hero-media"
           // Full-bleed video (inset:0, no clip, no corners); the sliding left panel reveals it.
           style={{ position: "absolute", inset: 0, overflow: "hidden", background: MEDIA_BG, zIndex: 1, willChange: "transform" }}
         >
@@ -1997,6 +1998,7 @@ export default function CaracasHero({
         {/* ── goal panel ── */}
         <div
           ref={goalRef}
+          className="cd-cine-panel"
           style={{
             position: "absolute",
             inset: 0,
