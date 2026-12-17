@@ -1,37 +1,8 @@
 /* Caracaș Dental — base styles. */
 
-/* ── PP Editorial New — the display / editorial serif (the italic "noastră",
-   section headlines, etc). It's a COMMERCIAL font, so it can't be pulled from a
-   CDN — self-host it: drop the two files below into /public/fonts/ and this
-   @font-face activates automatically. Until then everything using the editorial
-   stack falls back to Instrument Serif (loaded via next/font), which reads the
-   same. Files expected:
-     /public/fonts/PPEditorialNew-Regular.woff2
-     /public/fonts/PPEditorialNew-Italic.woff2                                */
-@font-face {
-  font-family: "PP Editorial New";
-  src: url("/fonts/PPEditorialNew-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "PP Editorial New";
-  src: url("/fonts/PPEditorialNew-Italic.woff2") format("woff2");
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-
-/* Site font tokens — one sans (Inter Tight) + one editorial serif.
-   NB: the inner var() carries its OWN literal fallback ("Inter Tight" /
-   "Instrument Serif"). Without it, if next/font's --font-inter-tight ever
-   resolves empty (e.g. a dev HMR race), the whole token would become an
-   invalid value and font-family would collapse to the browser default serif
-   (Times). The literal fallback keeps the token valid and sans/serif-correct. */
 :root {
   --sans: var(--font-inter-tight, "Inter Tight"), system-ui, sans-serif;
-  --editorial: "PP Editorial New", var(--font-instrument, "Instrument Serif"), Georgia, serif;
+  --editorial: var(--font-instrument, "Instrument Serif"), Georgia, serif;
 }
 
 * {
@@ -394,16 +365,6 @@ a:hover > .cd-roll > span,
 button:hover > .cd-roll > span,
 .cd-roll:hover > span {
   transform: translateY(-100%);
-}
-
-/* footer form inputs — placeholders must be BLUSH, not the browser's default
-   grey (inline styles can't reach ::placeholder) */
-.cd-foot-input::placeholder {
-  color: rgba(253, 240, 242, 0.75);
-  opacity: 1; /* Firefox dims placeholders by default */
-}
-.cd-foot-input:focus {
-  border-color: rgba(253, 240, 242, 0.65) !important;
 }
 
 /* footer social circles — hover floods deeper blush */
@@ -787,7 +748,7 @@ button:hover > .cd-roll > span,
   /* right zone (cards + links) fills the sheet; the links block grows and
      centers itself in the leftover height (no dead gap, no scrolling) */
   .cd-menu-inner > div:last-child {
-    flex: 1 1 auto !important;
+    flex: 1 0 auto !important;
     min-height: 0 !important;
     justify-content: flex-start !important;
     gap: 12px !important;
@@ -810,21 +771,16 @@ button:hover > .cd-roll > span,
     font-size: clamp(22px, 4.2vh, 38px) !important;
     line-height: 1.16 !important;
   }
-  /* 7 serif nav words: a single column stacked them 7 rows tall and overflowed the
-     sheet — flow them into ~2 rows with flex-wrap instead (each label is inline
-     whiteSpace:nowrap, so only whole chips wrap). Two-value gap = row-gap / column-gap. */
+  /* Match the desktop link grid, with smaller type and gaps for phones. */
   .cd-menu-links {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    justify-content: flex-start !important;
-    align-content: center !important;
-    gap: clamp(6px, 1.1vh, 12px) clamp(10px, 3.2vw, 22px) !important;
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px 16px !important;
+    align-content: center;
+    flex: 1 0 auto;
   }
-  /* cap the link chips below the shared "Servicii:" size so seven fit two rows on a phone */
   .cd-menu-inner .cd-menu-links .cd-menu-big {
-    font-size: clamp(15px, 2.4vh, 20px) !important;
+    font-size: clamp(22px, 5.5vw, 38px) !important;
+    white-space: normal !important;
     line-height: 1.12 !important;
   }
   /* left rail → compact bottom cluster: the utility row spans full width on
@@ -846,8 +802,7 @@ button:hover > .cd-roll > span,
     padding: 10px 0 !important;
     font-size: 13px !important;
   }
-  .cd-menu-left button[aria-label="Instagram"],
-  .cd-menu-left button[aria-label="Facebook"] {
+  .cd-menu-social {
     width: 38px !important;
     height: 38px !important;
   }
@@ -870,15 +825,7 @@ button:hover > .cd-roll > span,
     min-height: 0 !important;
   }
 
-  /* ── FOOTER, tightened for the phone (per user: same content, less height) ──
-     Measured at 390x844 it ran 1570px — 1.86 screens. Nothing is removed; the
-     height was going to two things:
-       1. 278px of pure GAP between only four blocks (the desktop clamps all
-          resolve near their vh maximum on a tall phone), and
-       2. the form: `flex: 1 1 240px` cannot fit two 240px fields across a
-          350px content width, so all five pills wrapped to a row each.
-     Zeroing the basis pairs Nume/Prenume and Email/Telefon back up the way
-     desktop has them, which alone is worth two rows. */
+  /* Footer spacing on narrow screens. */
   .cd-foot-logo {
     margin-bottom: 38px !important;
   }
@@ -891,11 +838,6 @@ button:hover > .cd-roll > span,
   }
   #formular > h2 {
     margin-bottom: 22px !important;
-  }
-  .cd-foot-input {
-    flex-basis: 0 !important;
-    min-width: 0 !important;
-    padding: 15px 20px !important;
   }
   /* Lower block on the phone (per user): the motto + smile quote come out, and
      "Orarul săptămânii" sits BESIDE "Detalii de contact" rather than stacked
@@ -920,30 +862,13 @@ button:hover > .cd-roll > span,
   .cd-foot-locs > *:nth-child(2) > div:last-child {
     column-gap: 10px !important;
   }
-  /* Bottom bar: the two credits sit SIDE BY SIDE (per user) instead of stacking.
-     Truly one line each is not possible — at 13px they are ~460px of text in a
-     ~350px row — so each becomes a tidy TWO-line column with a DELIBERATE break
-     (name over clinic, credit over phone) rather than the mid-phrase wrap you
-     get by just letting them run. 98px -> ~54px. The pipe separator is hidden
-     because the phone now starts its own line and it would dangle. */
   .cd-foot-bar {
-    flex-wrap: nowrap !important;
-    gap: 12px !important;
-    align-items: flex-start !important;
+    gap: 12px 20px;
+    align-items: flex-start;
   }
-  .cd-foot-copy,
-  .cd-foot-dev {
+  .cd-foot-copy {
     font-size: 11px !important;
     line-height: 1.45 !important;
-  }
-  .cd-foot-dev {
-    text-align: right !important;
-  }
-  .cd-foot-sep {
-    display: none !important;
-  }
-  .cd-foot-dev a {
-    display: block !important;
   }
 }
 /* the narrowest phones: the schedule's nowrap rows have no slack left at 320px
@@ -963,9 +888,272 @@ button:hover > .cd-roll > span,
   }
 }
 @media (max-width: 600px) {
-  /* coral service rows: free the number column so titles never squeeze */
   .cd-svc-row {
-    grid-template-columns: auto 1fr auto !important;
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
     gap: 14px !important;
   }
+  .cd-svc-row > h3 {
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+}
+
+.cd-logo-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cd-menu-social {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(238, 241, 242, 0.08);
+  color: #eef1f2;
+}
+
+.cd-menu-social:hover {
+  color: #1c2b30;
+}
+
+.cd-solid-action,
+.cd-outline-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid #1c2b30;
+  border-radius: 4px;
+  padding: 9px 14px;
+  font: 600 0.875rem / 1.3 var(--sans);
+  text-align: center;
+  cursor: pointer;
+}
+
+.cd-solid-action {
+  background: #1c2b30;
+  color: #fdf0f2;
+}
+
+.cd-solid-action:hover {
+  background: #30464d;
+  color: #fdf0f2;
+}
+
+.cd-outline-action {
+  color: #1c2b30;
+  background: #fdf0f2;
+}
+
+.cd-outline-action:hover {
+  background: #f6d8dd;
+}
+
+.cd-inline-link {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.cd-inline-link:hover {
+  color: inherit;
+  text-decoration-thickness: 2px;
+}
+
+.cd-appointment-copy {
+  max-width: 55ch;
+  margin: 0 0 18px;
+  color: #1c2b30;
+  font: 500 clamp(15px, 1.2vw, 18px) / 1.5 var(--sans);
+}
+
+.cd-foot-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  color: #1c2b30;
+  font: 600 13px / 1.4 var(--sans);
+}
+
+.cd-foot-credit {
+  margin-left: auto;
+  align-self: flex-end;
+  color: #1c2b30;
+  font: 600 13px / 1.4 var(--sans);
+  text-align: right;
+}
+
+.cd-cookie-panel {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 80;
+  width: min(29rem, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid #c9bcc0;
+  border-radius: 6px;
+  box-shadow: 0 6px 28px rgba(28, 43, 48, 0.18);
+  background: #fdf0f2;
+  color: #1c2b30;
+  font-family: var(--sans);
+}
+
+@media (max-width: 860px) {
+  .cd-cookie-panel {
+    top: calc(64px + env(safe-area-inset-top));
+    bottom: auto;
+    max-height: calc(100dvh - 80px);
+  }
+}
+
+.cd-cookie-heading,
+.cd-cookie-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cd-cookie-heading {
+  justify-content: space-between;
+}
+
+.cd-cookie-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.cd-cookie-panel p {
+  margin: 6px 0 11px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.cd-cookie-panel p a {
+  text-decoration: underline;
+}
+
+.cd-cookie-actions > button {
+  flex: 1;
+  padding-inline: 8px;
+}
+
+.cd-cookie-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #1c2b30;
+  font-size: 23px;
+  cursor: pointer;
+}
+
+.cd-info-page {
+  min-height: 100svh;
+  background: #fdf0f2;
+  color: #1c2b30;
+  font: 400 1rem / 1.55 var(--sans);
+}
+
+.cd-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px clamp(18px, 4vw, 60px);
+  gap: 16px;
+}
+
+.cd-language-options {
+  display: flex;
+  gap: 8px;
+}
+
+.cd-language-options button {
+  min-height: 44px;
+  min-width: 36px;
+  border: 0;
+  background: transparent;
+  color: #1c2b30;
+  font: 600 0.875rem var(--sans);
+  cursor: pointer;
+}
+
+.cd-language-options button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.cd-review-card {
+  width: min(calc(100% - 32px), 36rem);
+  margin: clamp(24px, 8vh, 92px) auto 0;
+  padding: clamp(28px, 5vw, 58px) clamp(16px, 5vw, 44px);
+  border: 1px solid rgba(28, 43, 48, 0.16);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.cd-review-logo {
+  width: 135px;
+  aspect-ratio: 834 / 346;
+  margin: 0 auto 27px;
+  background: #1c2b30;
+  mask: url("/caracas-logo.svg") center / contain no-repeat;
+}
+
+.cd-info-page h1 {
+  margin: 0 0 14px;
+  font-size: clamp(2rem, 6.7vw, 3.25rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+}
+
+.cd-info-page h1 em {
+  font-family: var(--editorial);
+  font-weight: 400;
+}
+
+.cd-review-card p {
+  margin: 0 0 24px;
+}
+
+.cd-review-card .cd-private-feedback {
+  margin: 24px 0 20px;
+}
+
+.cd-review-privacy {
+  font-size: 0.875rem;
+}
+
+.cd-privacy-content {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 32px 20px 72px;
+}
+
+.cd-privacy-content h2 {
+  margin: 28px 0 8px;
+  font-size: 1.25rem;
+}
+
+.cd-privacy-content p {
+  margin: 0 0 14px;
+}
+
+.cd-privacy-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
 }

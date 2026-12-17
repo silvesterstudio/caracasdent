@@ -1,19 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { CLINIC_EMAIL, CLINIC_MAP_URL, CLINIC_PHONE, CLINIC_SOCIALS, CLINIC_TEL } from "./clinicContacts";
 import { watchSectionScroll } from "./watchSectionScroll";
-
-/**
- * SiteFooter — the coral footer rises within its own dark section: pulled up
- * under the "Drumul tău" timeline by just the dome height, its convex top edge
- * flattening as it settles (see the scroll effect). Content, top→bottom:
- *   • the smile logo + heading + a location radio picker + the contact form;
- *   • a lower block of three columns — Servicii, Clinica, Locații (the three
- *     Chișinău locations with address / phone / hours, thin seam lines between
- *     them like the aventura reference);
- *   • a bottom bar: copyright · legal links (comma-separated) · developer credit.
- * All content is blush (#fdf0f2) on the coral (#eb7180) — no pure white.
- */
 
 const FOOT_BG = "#eb7180"; // brand coral — footer background
 const LIGHT = "#fdf0f2"; // blush content on the coral footer (site-wide: no pure white)
@@ -22,37 +12,20 @@ const FAINT = "rgba(253,240,242,0.5)";
 const LINE = "rgba(253,240,242,0.26)";
 const FONT = "var(--sans)";
 
-type FooterCopy = {
-  formTitle: string;
-  callQuestion: string;
-  callPhone: string;
-  name: string;
-  surname: string;
-  email: string;
-  phone: string;
-  message: string;
-  submit: string;
+export type FooterCopy = {
+  appointmentTitle: string;
+  appointmentBody: string;
+  callAction: string;
   contactTitle: string;
   address: string;
-  contactEmail: string;
   mapLabel: string;
   scheduleTitle: string;
   schedule: { days: string; time: string }[];
   motto: string;
   quote: string;
   copyright: string;
-  developedBy: string;
-  developer: string;
-  developerPhone: string;
-};
-
-// Google Maps target for "Ne găsiți aici" — the clinic's real place entry
-const MAP_HREF =
-  "https://www.google.com/maps/place/Caraca%C8%99-Dental/@46.9979349,28.8180547,17z/data=!4m15!1m8!3m7!1s0x40c97e9110f2d09f:0xff300d6cdc2a12d2!2sStrada+Gheorghe+Asachi+65,+MD-2028,+Chi%C8%99in%C4%83u,+Moldova!3b1!8m2!3d46.9979189!4d28.8206085!16s%2Fg%2F11bw3z0ndl!3m5!1s0x40c97e9110f2d09f:0x5d1fbf8a400aed44!8m2!3d46.9977703!4d28.8205762!16s%2Fg%2F11gznv0v0?entry=ttu&g_ep=EgoyMDI2MDcxNS4wIKXMDSoASAFQAw%3D%3D";
-// the clinic's socials
-const SOCIAL_HREFS: Record<string, string> = {
-  Instagram: "https://www.instagram.com/caracas.md/",
-  Facebook: "https://www.facebook.com/Caracas.md/",
+  privacy: string;
+  credit: string;
 };
 
 // the footer's domed top only overlaps the timeline by this much (= the dome
@@ -94,19 +67,6 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
     return watchSectionScroll(el, update);
   }, []);
 
-
-  const inputStyle: React.CSSProperties = {
-    appearance: "none",
-    background: "transparent",
-    border: `1px solid ${LINE}`,
-    borderRadius: "999px",
-    padding: "18px 26px",
-    fontFamily: FONT,
-    fontSize: "15px",
-    color: LIGHT,
-    outline: "none",
-    width: "100%",
-  };
 
   const colTitle: React.CSSProperties = {
     fontFamily: FONT,
@@ -162,8 +122,6 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
         />
       </div>
 
-      {/* form title + call line + the patient/contact form — "Formular pacient"
-          and Contact links land HERE (#formular), not at the page bottom */}
       <div id="formular" style={{ maxWidth: "820px", margin: "0 auto", width: "100%" }}>
         <h2
           style={{
@@ -178,56 +136,13 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
             maxWidth: "14ch",
           }}
         >
-          {footer.formTitle}
+          {footer.appointmentTitle}
         </h2>
+        <p className="cd-appointment-copy">{footer.appointmentBody}</p>
+        <a className="cd-solid-action" href={CLINIC_TEL}>{footer.callAction} {CLINIC_PHONE}</a>
 
-        {/* "Ai o întrebare? Sună chiar acum" + the clinic phone */}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "8px 14px", marginBottom: "clamp(22px,3vh,36px)", fontFamily: FONT, fontSize: "clamp(14px,1.05vw,17px)" }}>
-          <span style={{ color: MUTED, fontWeight: 400 }}>{footer.callQuestion}</span>
-          <a
-            href={`tel:${footer.callPhone.replace(/\s+/g, "")}`}
-            style={{ color: LIGHT, fontWeight: 700, letterSpacing: "0.01em", textDecoration: "underline", textUnderlineOffset: "4px" }}
-          >
-            {footer.callPhone}
-          </a>
-        </div>
-
-        {/* the clinic's real form: Nume/Prenume, Email/Telefon, message + Trimite */}
-        <div style={{ display: "flex", gap: "14px", flexWrap: "wrap", marginBottom: "14px" }}>
-          <input className="cd-foot-input" style={{ ...inputStyle, flex: "1 1 240px" }} placeholder={footer.name} />
-          <input className="cd-foot-input" style={{ ...inputStyle, flex: "1 1 240px" }} placeholder={footer.surname} />
-        </div>
-        <div style={{ display: "flex", gap: "14px", flexWrap: "wrap", marginBottom: "14px" }}>
-          <input className="cd-foot-input" style={{ ...inputStyle, flex: "1 1 240px" }} type="email" placeholder={footer.email} />
-          <input className="cd-foot-input" style={{ ...inputStyle, flex: "1 1 240px" }} type="tel" placeholder={footer.phone} />
-        </div>
-        <div style={{ display: "flex", gap: "14px", alignItems: "stretch" }}>
-          <input className="cd-foot-input" style={{ ...inputStyle, flex: 1 }} placeholder={footer.message} />
-          <button
-            aria-label={footer.submit}
-            style={{
-              appearance: "none",
-              border: 0,
-              cursor: "pointer",
-              flex: "none",
-              width: "58px",
-              height: "58px",
-              borderRadius: "999px",
-              background: LIGHT,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
-              <path d="M3 8h9M8.5 4l4 4-4 4" stroke="#eb7180" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-        </div>
-
-        {/* socials — the aventura circle links (placeholder hrefs for now) */}
         <div style={{ display: "flex", gap: "12px", marginTop: "clamp(24px,3.6vh,44px)" }}>
-          {[
+          {([
             {
               label: "Instagram",
               d: "M8 5.7A2.3 2.3 0 1 0 8 10.3 2.3 2.3 0 0 0 8 5.7Zm0-1.2a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Zm3.8-.3a.8.8 0 1 1-1.6 0 .8.8 0 0 1 1.6 0ZM8 2.4c-1.7 0-1.9 0-2.6 0-1.5.1-2.3.9-2.4 2.4 0 .7 0 .9 0 2.6s0 1.9 0 2.6c.1 1.5.9 2.3 2.4 2.4.7 0 .9 0 2.6 0s1.9 0 2.6 0c1.5-.1 2.3-.9 2.4-2.4 0-.7 0-.9 0-2.6s0-1.9 0-2.6c-.1-1.5-.9-2.3-2.4-2.4-.7 0-.9 0-2.6 0ZM8 1.2c1.8 0 2 0 2.7 0 2.1.1 3.3 1.3 3.4 3.4 0 .7 0 .9 0 2.7s0 2 0 2.7c-.1 2.1-1.3 3.3-3.4 3.4-.7 0-.9 0-2.7 0s-2 0-2.7 0C3.2 13.3 2 12.1 1.9 10c0-.7 0-.9 0-2.7s0-2 0-2.7C2 2.5 3.2 1.3 5.3 1.2c.7 0 .9 0 2.7 0Z",
@@ -236,10 +151,10 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
               label: "Facebook",
               d: "M9.2 14V8.9h1.7l.3-2H9.2V5.6c0-.6.2-1 1-1h1.1V2.8c-.2 0-.9-.1-1.6-.1-1.6 0-2.7 1-2.7 2.8v1.4H5.2v2H7V14h2.2Z",
             },
-          ].map((s, i) => (
+          ] as const).map((s) => (
             <a
-              key={i}
-              href={SOCIAL_HREFS[s.label]}
+              key={s.label}
+              href={CLINIC_SOCIALS[s.label]}
               target="_blank"
               rel="noreferrer"
               aria-label={s.label}
@@ -274,21 +189,21 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
                 {footer.address}
               </div>
               <a
-                href={`tel:${footer.callPhone.replace(/\s+/g, "")}`}
+                href={CLINIC_TEL}
                 style={{ fontFamily: FONT, fontSize: "clamp(15px,1.15vw,19px)", fontWeight: 600, color: LIGHT, display: "inline-block", marginBottom: "clamp(10px,1.4vh,16px)" }}
               >
-                {footer.callPhone}
+                {CLINIC_PHONE}
               </a>
               <br />
               <a
-                href={`mailto:${footer.contactEmail}`}
+                href={`mailto:${CLINIC_EMAIL}`}
                 style={{ fontFamily: FONT, fontSize: "clamp(13px,0.95vw,15px)", fontWeight: 500, color: LIGHT, display: "inline-block", marginBottom: "clamp(14px,2vh,24px)" }}
               >
-                {footer.contactEmail}
+                {CLINIC_EMAIL}
               </a>
               <br />
               <a
-                href={MAP_HREF}
+                href={CLINIC_MAP_URL}
                 target="_blank"
                 rel="noreferrer"
                 style={{ fontFamily: FONT, fontSize: "clamp(13px,0.95vw,15px)", fontWeight: 600, color: LIGHT, textDecoration: "underline", textUnderlineOffset: "4px" }}
@@ -334,23 +249,19 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
         </div>
       </div>
 
-      {/* ── bottom bar: copyright · legal · developer ── */}
+      {/* Copyright and privacy controls */}
       <div className="cd-foot-bar" style={{ width: "100%", marginTop: "clamp(56px,10vh,120px)", paddingTop: "clamp(24px,4vh,44px)", borderTop: `1px solid ${LINE}` }}>
         <div className="cd-foot-copy" style={{ fontFamily: FONT, fontSize: "13px", lineHeight: 1.5, color: MUTED }}>
           Copyright © 2026
           <br />
           <span style={{ color: LIGHT }}>{footer.copyright}</span>
+          <div className="cd-foot-legal">
+            <Link href="/confidentialitate" className="cd-inline-link">{footer.privacy}</Link>
+          </div>
         </div>
-        <div className="cd-foot-dev" style={{ fontFamily: FONT, fontSize: "13px", color: MUTED }}>
-          {footer.developedBy}{" "}
-          <span style={{ color: LIGHT, fontWeight: 700, letterSpacing: "0.02em" }}>{footer.developer}</span>
-          {/* the pipe is only a separator while the credit is on ONE line; on
-              mobile the phone moves to its own line and it would dangle */}
-          <span className="cd-foot-sep">{" | "}</span>
-          <a href={`tel:${footer.developerPhone.replace(/\s+/g, "")}`} style={{ color: LIGHT, fontWeight: 600 }}>
-            {footer.developerPhone}
-          </a>
-        </div>
+        <a href="https://dentalmedia.md/" className="cd-inline-link cd-foot-credit">
+          {footer.credit} DentalMedia
+        </a>
       </div>
     </div>
   );

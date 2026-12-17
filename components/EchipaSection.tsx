@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { useLenis } from "lenis/react";
+import { activateOnKey, useServiceSheet } from "./useServiceSheet";
 import ImageSlot from "./ImageSlot";
 import { useIsMobile } from "./useIsMobile";
 
@@ -109,7 +109,7 @@ export default function EchipaSection({
           onClick={() => openSheet(`0${si + 1}`, s)}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => e.key === "Enter" && openSheet(`0${si + 1}`, s)}
+          onKeyDown={(event) => activateOnKey(event, () => openSheet(`0${si + 1}`, s))}
           style={{
             display: "flex",
             // top-align on mobile: a 1-line label next to a 2-line one would
@@ -144,22 +144,7 @@ export default function EchipaSection({
       );
     });
 
-  // freeze the (Lenis) page scroll while the sheet is open; Escape closes it
-  const lenis = useLenis();
-  useEffect(() => {
-    if (!lenis) return;
-    if (sheetOpen) lenis.stop();
-    else lenis.start();
-    return () => lenis.start();
-  }, [sheetOpen, lenis]);
-  useEffect(() => {
-    if (!sheetOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeSheet();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sheetOpen]);
+  const { sheet, closeLabel } = useServiceSheet(sheetOpen, setSheetOpen);
   const imgCRef = useRef<HTMLDivElement>(null);
   const imgBScaleRef = useRef<HTMLDivElement>(null);
   const imgCScaleRef = useRef<HTMLDivElement>(null);
@@ -197,6 +182,7 @@ export default function EchipaSection({
         el.style.transition = on ? "opacity 380ms ease 200ms" : "opacity 200ms ease";
         el.style.opacity = on ? "1" : "0";
         el.style.pointerEvents = on ? "auto" : "none";
+        el.inert = !on;
       });
     };
 
@@ -326,6 +312,7 @@ export default function EchipaSection({
             key={idx}
             ref={(el) => {
               textRefs.current[idx] = el;
+              if (el) el.inert = idx !== Math.max(0, activeRef.current);
             }}
             style={{ position: "absolute", inset: 0, zIndex: 10, opacity: idx === 0 ? 1 : 0 }}
           >
@@ -513,6 +500,10 @@ export default function EchipaSection({
       {/* ── SERVICE SHEET — full-screen popup sliding UP from the bottom (the
           ServicesSection pattern verbatim): blush surface, ink text ── */}
       <div
+        ref={sheet}
+        role="dialog"
+        aria-modal={sheetOpen || undefined}
+        aria-labelledby="clinic-team-service-title"
         aria-hidden={!sheetOpen}
         style={{
           position: "fixed",
@@ -525,6 +516,7 @@ export default function EchipaSection({
           transition: "transform 0.9s cubic-bezier(0.16,1,0.3,1)",
           willChange: "transform",
           overflowY: "auto",
+          overscrollBehavior: "contain",
           padding: "clamp(28px, 5vh, 60px) 4% clamp(50px, 8vh, 100px)",
         }}
       >
@@ -548,7 +540,7 @@ export default function EchipaSection({
               </div>
               <button
                 onClick={closeSheet}
-                aria-label="Închide"
+                aria-label={closeLabel}
                 className="cd-btn-light cd-svc-circle"
                 style={{ appearance: "none", border: 0, cursor: "pointer", boxShadow: "inset 0 0 0 1px rgba(28,43,48,0.14)" }}
               >
@@ -559,7 +551,7 @@ export default function EchipaSection({
             </div>
 
             {/* service name — the site's heading voice */}
-            <h3
+            <h3 id="clinic-team-service-title"
               style={{
                 fontFamily: FONT,
                 fontWeight: 500,

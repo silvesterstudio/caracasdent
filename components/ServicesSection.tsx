@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useLenis } from "lenis/react";
+import { activateOnKey, useServiceSheet } from "./useServiceSheet";
 import ImageSlot from "./ImageSlot";
 
 /**
@@ -78,22 +78,7 @@ export default function ServicesSection({
   };
   const closeSheet = () => setSheetOpen(false);
 
-  // freeze the (Lenis) page scroll while the sheet is open; Escape closes it
-  const lenis = useLenis();
-  useEffect(() => {
-    if (!lenis) return;
-    if (sheetOpen) lenis.stop();
-    else lenis.start();
-    return () => lenis.start();
-  }, [sheetOpen, lenis]);
-  useEffect(() => {
-    if (!sheetOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeSheet();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sheetOpen]);
+  const { sheet, closeLabel } = useServiceSheet(sheetOpen, setSheetOpen);
 
   // pink marker sweep behind "oferim?" — fires once the title scrolls into view
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -178,7 +163,7 @@ export default function ServicesSection({
           onClick={() => openSheet("01", cards[0])}
           role="button"
           tabIndex={0}
-          onKeyDown={(e) => e.key === "Enter" && openSheet("01", cards[0])}
+          onKeyDown={(event) => activateOnKey(event, () => openSheet("01", cards[0]))}
           style={{ position: "relative", overflow: "hidden", background: IMG_BG, aspectRatio: "1206 / 285", minHeight: "200px", cursor: "pointer" }}
         >
           <div style={{ position: "absolute", inset: 0 }}>
@@ -214,7 +199,7 @@ export default function ServicesSection({
               onClick={() => openSheet(`0${i + 2}`, item)}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => e.key === "Enter" && openSheet(`0${i + 2}`, item)}
+              onKeyDown={(event) => activateOnKey(event, () => openSheet(`0${i + 2}`, item))}
               style={{ position: "relative", overflow: "hidden", background: IMG_BG, aspectRatio: "280 / 382", minHeight: "clamp(180px, 29.9vw, 460px)", cursor: "pointer" }}
             >
               <div style={{ position: "absolute", inset: 0 }}>
@@ -242,7 +227,7 @@ export default function ServicesSection({
             onClick={() => openSheet(`0${i + 6}`, item)}
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => e.key === "Enter" && openSheet(`0${i + 6}`, item)}
+            onKeyDown={(event) => activateOnKey(event, () => openSheet(`0${i + 6}`, item))}
             style={{
               display: "grid",
               gridTemplateColumns: "1fr 1fr 1fr",
@@ -265,6 +250,10 @@ export default function ServicesSection({
       {/* ── SERVICE SHEET — full-screen popup sliding UP from the bottom (the expanded
           menu's pattern, mirrored): blush surface, ink text, the service's info ── */}
       <div
+        ref={sheet}
+        role="dialog"
+        aria-modal={sheetOpen || undefined}
+        aria-labelledby="clinic-service-title"
         aria-hidden={!sheetOpen}
         style={{
           position: "fixed",
@@ -277,6 +266,7 @@ export default function ServicesSection({
           transition: "transform 0.9s cubic-bezier(0.16,1,0.3,1)",
           willChange: "transform",
           overflowY: "auto",
+          overscrollBehavior: "contain",
           padding: `clamp(28px, 5vh, 60px) ${pad} clamp(50px, 8vh, 100px)`,
         }}
       >
@@ -300,7 +290,7 @@ export default function ServicesSection({
               </div>
               <button
                 onClick={closeSheet}
-                aria-label="Închide"
+                aria-label={closeLabel}
                 className="cd-btn-light cd-svc-circle"
                 style={{ appearance: "none", border: 0, cursor: "pointer", boxShadow: "inset 0 0 0 1px rgba(28,43,48,0.14)" }}
               >
@@ -311,7 +301,7 @@ export default function ServicesSection({
             </div>
 
             {/* service name — the site's heading voice */}
-            <h3
+            <h3 id="clinic-service-title"
               style={{
                 fontFamily: FONT,
                 fontWeight: 500,

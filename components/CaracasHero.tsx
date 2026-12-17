@@ -8,7 +8,9 @@ import ServicesSection from "./ServicesSection";
 import SmilesShowcase from "./SmilesShowcase";
 import ReviewsSection from "./ReviewsSection";
 import ConsultationTimeline from "./ConsultationTimeline";
-import SiteFooter from "./SiteFooter";
+import SiteFooter, { type FooterCopy } from "./SiteFooter";
+import { CLINIC_SOCIALS } from "./clinicContacts";
+import { useSitePreferences } from "./SitePreferences";
 
 /**
  * CaracasHero — scroll-scrubbed split-screen hero for Caracaș Dental.
@@ -18,11 +20,6 @@ import SiteFooter from "./SiteFooter";
  * advanced. Collage animations run without a layout read to restart them.
  */
 
-// The site uses exactly TWO typefaces, nothing else:
-//   • Inter Tight       — all UI / body / labels + the hero's main display line (FONT)
-//   • PP Editorial New   — every editorial headline / italic accent word (SERIF)
-// (PP Editorial New is self-hosted via @font-face in globals.css; where it's not
-//  present it falls back to Instrument Serif. Tokens live in :root as --sans / --editorial.)
 const FONT = "var(--sans)";
 const SERIF = "var(--editorial)";
 
@@ -148,30 +145,7 @@ type Copy = {
   services: { title: string; cards: ServiceItem[]; list: ServiceItem[] };
   process: { eyebrow: string; title: string; label: string; steps: { name: string; desc: string }[]; cta: string };
   faq: { eyebrow: string; title: string; items: { q: string; a: string }[] };
-  footer: {
-    formTitle: string; // the short italic CTA above the form
-    callQuestion: string; // "Ai o întrebare? Sună chiar acum"
-    callPhone: string; // the clinic phone, displayed + tel: link
-    name: string;
-    surname: string;
-    email: string;
-    phone: string;
-    message: string;
-    submit: string;
-    // lower footer (contact/orar/motto + bottom bar)
-    contactTitle: string;
-    address: string;
-    contactEmail: string;
-    mapLabel: string; // "Ne găsiți aici" → Google Maps
-    scheduleTitle: string;
-    schedule: { days: string; time: string }[];
-    motto: string; // "Creați pentru a dărui zâmbete"
-    quote: string; // the Tom Wilson smile quote
-    copyright: string; // studio name; the "Copyright © 2026" prefix is rendered
-    developedBy: string;
-    developer: string;
-    developerPhone: string;
-  };
+  footer: FooterCopy;
 };
 
 const COPY: Record<"ro" | "ru", Copy> = {
@@ -187,7 +161,7 @@ const COPY: Record<"ro" | "ru", Copy> = {
       { label: "Contact", target: "footer" },
     ],
     menuUtility: [
-      { label: "Formular pacient", target: "footer" },
+      { label: "Programări", target: "footer" },
     ],
     hero: {
       l1: "Dinții tăi,",
@@ -440,31 +414,23 @@ const COPY: Record<"ro" | "ru", Copy> = {
       ],
     },
     footer: {
-      formTitle: "Programează-te online",
-      callQuestion: "Ai o întrebare? Sună chiar acum",
-      callPhone: "+373 68 344 333",
-      name: "Nume*",
-      surname: "Prenume*",
-      email: "Email",
-      phone: "Telefon*",
-      message: "Cu ce vă putem ajuta?*",
-      submit: "Trimite",
+      appointmentTitle: "Programează-te",
+      appointmentBody: "Sună la recepție pentru a verifica disponibilitatea și a stabili o programare.",
+      callAction: "Sună la",
       contactTitle: "Detalii de contact",
       address: "str. Gheorghe Asachi 65, Chișinău",
-      contactEmail: "info@caracas.md",
       mapLabel: "Ne găsiți aici",
       scheduleTitle: "Orarul săptămânii",
       schedule: [
-        { days: "Luni – Vineri", time: "8:00 – 19:00" },
-        { days: "Sâmbătă", time: "8:00 – 13:00" },
+        { days: "Luni – Vineri", time: "08:30 – 19:00" },
+        { days: "Sâmbătă", time: "08:30 – 13:00" },
         { days: "Duminică", time: "Zi de odihnă" },
       ],
       motto: "Creați pentru a dărui zâmbete",
       quote: "„Zâmbetul este fericirea care se află chiar sub nasul tău” — Tom Wilson",
       copyright: "Caracaș Dental Clinic",
-      developedBy: "Dezvoltat de",
-      developer: "SilvesterStudio",
-      developerPhone: "+373 69647357",
+      privacy: "Confidențialitate",
+      credit: "Dezvoltat de",
     },
     doctors: [
       {
@@ -562,7 +528,7 @@ const COPY: Record<"ro" | "ru", Copy> = {
       { label: "Контакты", target: "footer" },
     ],
     menuUtility: [
-      { label: "Анкета пациента", target: "footer" },
+      { label: "Запись на приём", target: "footer" },
     ],
     hero: {
       l1: "Ваши зубы,",
@@ -811,31 +777,23 @@ const COPY: Record<"ro" | "ru", Copy> = {
       ],
     },
     footer: {
-      formTitle: "Запишитесь онлайн",
-      callQuestion: "Есть вопросы? Позвоните прямо сейчас",
-      callPhone: "+373 68 344 333",
-      name: "Имя*",
-      surname: "Фамилия*",
-      email: "Email",
-      phone: "Телефон*",
-      message: "Чем мы можем вам помочь?*",
-      submit: "Отправить",
+      appointmentTitle: "Запишитесь на приём",
+      appointmentBody: "Позвоните в регистратуру, чтобы узнать свободное время и записаться на приём.",
+      callAction: "Позвонить",
       contactTitle: "Контакты",
       address: "ул. Георге Асаки 65, Кишинёв",
-      contactEmail: "info@caracas.md",
       mapLabel: "Как нас найти",
       scheduleTitle: "Расписание недели",
       schedule: [
-        { days: "Пн – Пт", time: "8:00 – 19:00" },
-        { days: "Суббота", time: "8:00 – 13:00" },
+        { days: "Пн – Пт", time: "08:30 – 19:00" },
+        { days: "Суббота", time: "08:30 – 13:00" },
         { days: "Воскресенье", time: "Выходной" },
       ],
       motto: "Создано, чтобы дарить улыбки",
       quote: "«Улыбка — это счастье прямо под твоим носом» — Том Уилсон",
       copyright: "Caracaș Dental Clinic",
-      developedBy: "Разработано",
-      developer: "SilvesterStudio",
-      developerPhone: "+373 69647357",
+      privacy: "Конфиденциальность",
+      credit: "Разработано",
     },
     doctors: [
       {
@@ -939,8 +897,9 @@ export default function CaracasHero({
   // same sheet as the panel (no seam around the card).
   panelColor = LIGHT,
 }: CaracasHeroProps) {
-  const [lang, setLang] = useState<"ro" | "ru">("ro");
+  const { language: lang, setLanguage: setLang } = useSitePreferences();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const t = COPY[lang];
   const marqueeWords = t.marquee.split(" ");
   const marqueeLast = marqueeWords[marqueeWords.length - 1];
@@ -1543,6 +1502,18 @@ export default function CaracasHero({
     return () => lockPage(false);
   }, [menuOpen, lenis]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
+
   return (
     <>
     {/* ── nav — rendered at the TOP LEVEL (not inside the sticky) so it's in the root stacking
@@ -1582,23 +1553,19 @@ export default function CaracasHero({
         }}
       />
       <div style={{ display: "flex", alignItems: "center", gap: "30px" }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- brand logo SVG */}
-        <img
-          src="/caracas-logo.svg"
-          alt="Caracaș Dental"
-          onClick={() => {
-            setMenuOpen(false);
-            goTo(0);
-          }}
-          style={{ height: "34px", width: "auto", display: "block", cursor: "pointer" }}
-        />
+        <button type="button" onClick={() => menuNav("top")} className="cd-logo-button">
+          {/* eslint-disable-next-line @next/next/no-img-element -- brand logo SVG */}
+          <img src="/caracas-logo.svg" alt="Caracaș Dental" style={{ height: "34px", width: "auto", display: "block" }} />
+        </button>
         {/* the SAME button opens and closes the sheet — the header never changes, only
             the icon MORPHS ☰ → ✕ (two bars rotating, .cd-burger in globals.css) */}
         <button
+          ref={menuButtonRef}
           className="cd-menu-btn"
           onClick={() => setMenuOpen((o) => !o)}
           aria-label={t.nav.menu}
           aria-expanded={menuOpen}
+          aria-controls="clinic-menu"
           style={{ ...navRowText, appearance: "none", border: 0, background: "transparent", padding: 0, gap: "10px", cursor: "pointer", fontFamily: FONT, fontSize: "12px", fontWeight: 500, letterSpacing: "0.04em", color: "rgba(253,240,242,0.92)" }}
         >
           {t.nav.menu}
@@ -1638,10 +1605,7 @@ export default function CaracasHero({
             now brand PINK w/ white text (.cd-btn-pink; hover floods white). */}
         <button
           className="cd-btn-pink cd-nav-cta"
-          onClick={() => {
-            setMenuOpen(false);
-            goTo("#formular");
-          }}
+          onClick={() => menuNav("footer")}
           style={{
             appearance: "none",
             border: 0,
@@ -1675,6 +1639,8 @@ export default function CaracasHero({
         small arrowed utility rows; right zone = "Servicii:" with 4 B&W image cards, then the
         big editorial-serif links in a 2-column grid. Page scroll frozen while open. ── */}
     <div
+      id="clinic-menu"
+      ref={(node) => { if (node) node.inert = !menuOpen; }}
       aria-hidden={!menuOpen}
       style={{
         position: "fixed",
@@ -1724,20 +1690,20 @@ export default function CaracasHero({
               </button>
             ))}
           </div>
-          {/* socials — faint circles (wire real profile URLs later) */}
+          {/* Clinic social profiles */}
           <div style={{ display: "flex", gap: "14px" }}>
-            <button aria-label="Instagram" style={{ appearance: "none", border: 0, cursor: "pointer", width: "54px", height: "54px", borderRadius: "999px", background: "rgba(238,241,242,0.08)", display: "flex", alignItems: "center", justifyContent: "center", color: "#eef1f2" }}>
+            <a className="cd-menu-social" href={CLINIC_SOCIALS.Instagram} target="_blank" rel="noreferrer" aria-label="Instagram">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
                 <rect x="3" y="3" width="18" height="18" rx="5" stroke="currentColor" strokeWidth="1.6" />
                 <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.6" />
                 <circle cx="17.2" cy="6.8" r="1.15" fill="currentColor" />
               </svg>
-            </button>
-            <button aria-label="Facebook" style={{ appearance: "none", border: 0, cursor: "pointer", width: "54px", height: "54px", borderRadius: "999px", background: "rgba(238,241,242,0.08)", display: "flex", alignItems: "center", justifyContent: "center", color: "#eef1f2" }}>
+            </a>
+            <a className="cd-menu-social" href={CLINIC_SOCIALS.Facebook} target="_blank" rel="noreferrer" aria-label="Facebook">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
                 <path d="M14.5 8.5V6.8c0-.9.6-1.3 1.4-1.3h1.6V2.6h-2.6c-2.6 0-3.9 1.7-3.9 4v1.9H8.5V12h2.5v9.4h3.5V12h2.6l.4-3.5h-3Z" fill="currentColor" />
               </svg>
-            </button>
+            </a>
           </div>
           {/* small utility rows, hairline-divided, with ↗ arrows */}
           <div>
