@@ -106,14 +106,16 @@ export default function ConsultationTimeline({
   useEffect(() => {
     const comp = compRef.current;
     if (!comp) return;
+    const applied = new Set<number>();
+    const previousOffsets: string[] = [];
+    let previousFill = -1;
     const update = () => {
       const r = comp.getBoundingClientRect();
       const vh = window.innerHeight;
       const threshold = vh / 2 + 4;
 
-      // red fill: from the component top down to the viewport centre — the
-      // absolute-height equivalent of their fixed top-0/height-50vh bar
-      const h = Math.max(0, Math.min(threshold - r.top, r.height));
+      // Scale the fixed-size rail from its top without invalidating layout.
+      const fill = r.height ? Math.max(0, Math.min(1, (threshold - r.top) / r.height)) : 0;
 
       // per-item activation, latched ONCE (their Webflow reveal: scrolling
       // back up does not un-highlight) — both side columns 0.25 → 1, name and
@@ -139,9 +141,13 @@ export default function ConsultationTimeline({
       });
 
       // Finish the geometry reads before applying the rail, image and text styles.
-      if (barRef.current) barRef.current.style.height = h.toFixed(1) + "px";
+      if (barRef.current && previousFill !== fill) {
+        barRef.current.style.transform = 'scaleY(' + fill + ')';
+        previousFill = fill;
+      }
       colRefs.current.forEach((col, i) => {
-        if (!col || !activated.current[i]) return;
+        if (!col || !activated.current[i] || applied.has(i)) return;
+        applied.add(i);
         const rc = rightColRefs.current[i];
         const n = nameRefs.current[i];
         const s = squareRefs.current[i];
@@ -154,7 +160,9 @@ export default function ConsultationTimeline({
       });
       offsets.forEach((offset, i) => {
         const img = imgRefs.current[i];
-        if (img && offset !== undefined) img.style.transform = `translate(-50%, ${offset}px)`;
+        if (!img || offset === undefined || previousOffsets[i] === offset) return;
+        previousOffsets[i] = offset;
+        img.style.transform = `translate(-50%, ${offset}px)`;
       });
     };
     return watchSectionScroll(comp, update);
@@ -222,8 +230,8 @@ export default function ConsultationTimeline({
             zIndex: 2,
           }}
         >
-          {/* red fill to the viewport centre (JS height) */}
-          <div ref={barRef} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "0px", background: ACCENT }} />
+          {/* red fill to the viewport centre */}
+          <div ref={barRef} style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", transformOrigin: "top", transform: "scaleY(0)", background: ACCENT }} />
         </div>
 
         {/* ── items ── */}

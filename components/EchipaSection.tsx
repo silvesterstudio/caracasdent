@@ -186,6 +186,17 @@ export default function EchipaSection({
       });
     };
 
+    // Slide the clipping window up, counter-translating its photo by the
+    // same amount. The photo stays centered while its original zoom settles.
+    const wipe = (mask: HTMLDivElement | null, photo: HTMLDivElement | null, progress: number) => {
+      if (!mask || !photo) return;
+      const offset = ((1 - progress) * 100).toFixed(2);
+      const scale = (1.2 - 0.19 * progress).toFixed(4);
+      mask.style.transform = `translateY(${offset}%)`;
+      photo.style.transform = `translateY(-${offset}%) scale(${scale})`;
+    };
+    let lastW1 = -1;
+    let lastW2 = -1;
     const update = () => {
       if (!rootRef.current) return;
       const p = total > 0 ? cl((window.scrollY - rootTop) / total) : 0;
@@ -197,14 +208,10 @@ export default function EchipaSection({
       // hold Dr.3 for the rest.
       const w1 = cl((p - 0.1) / 0.35); // doctor 2 wipes in
       const w2 = cl((p - 0.45) / 0.35); // doctor 3 wipes in
-      // wipe = clip-path reveal from the bottom; the incoming image ZOOM-SETTLES 120% → 100%.
-      if (imgBRef.current) imgBRef.current.style.clipPath = "inset(" + ((1 - w1) * 100).toFixed(2) + "% 0px 0px 0px)";
-      if (imgCRef.current) imgCRef.current.style.clipPath = "inset(" + ((1 - w2) * 100).toFixed(2) + "% 0px 0px 0px)";
-      // settle to 1.01 (not 1.0): at exactly 1.0 subpixel rounding can leave a
-      // light hairline of the slot background at the photo's right edge (= the
-      // window midline); the 1% overscan keeps the image covering its box.
-      if (imgBScaleRef.current) imgBScaleRef.current.style.transform = "scale(" + (1.2 - 0.19 * w1).toFixed(4) + ")";
-      if (imgCScaleRef.current) imgCScaleRef.current.style.transform = "scale(" + (1.2 - 0.19 * w2).toFixed(4) + ")";
+      if (lastW1 !== w1) wipe(imgBRef.current, imgBScaleRef.current, w1);
+      if (lastW2 !== w2) wipe(imgCRef.current, imgCScaleRef.current, w2);
+      lastW1 = w1;
+      lastW2 = w2;
 
       // "reaches the middle" = that image's wipe is half-revealed
       setActive(w2 >= 0.5 ? 2 : w1 >= 0.5 ? 1 : 0);
@@ -269,13 +276,13 @@ export default function EchipaSection({
           <div ref={dr1Ref} style={{ position: "absolute", inset: 0, zIndex: 1, background: ROSE_DEEP }}>
             <ImageSlot bg={ROSE_DEEP} dark src={photos[0]} label={doctors[0].name.join(" ")} style={{ transform: "scale(1.01)" }} />
           </div>
-          <div ref={imgBRef} style={{ position: "absolute", inset: 0, zIndex: 2, background: ROSE_DEEP, overflow: "hidden", clipPath: "inset(100% 0px 0px 0px)" }}>
-            <div ref={imgBScaleRef} style={{ width: "100%", height: "100%", transform: "scale(1.2)", willChange: "transform" }}>
+          <div ref={imgBRef} style={{ position: "absolute", inset: 0, zIndex: 2, background: ROSE_DEEP, overflow: "hidden", transform: "translateY(100%)", willChange: "transform" }}>
+            <div ref={imgBScaleRef} style={{ width: "100%", height: "100%", transform: "translateY(-100%) scale(1.2)", willChange: "transform" }}>
               <ImageSlot bg={ROSE_DEEP} dark src={photos[1]} label={doctors[1].name.join(" ")} />
             </div>
           </div>
-          <div ref={imgCRef} style={{ position: "absolute", inset: 0, zIndex: 3, background: ROSE_DEEP, overflow: "hidden", clipPath: "inset(100% 0px 0px 0px)" }}>
-            <div ref={imgCScaleRef} style={{ width: "100%", height: "100%", transform: "scale(1.2)", willChange: "transform" }}>
+          <div ref={imgCRef} style={{ position: "absolute", inset: 0, zIndex: 3, background: ROSE_DEEP, overflow: "hidden", transform: "translateY(100%)", willChange: "transform" }}>
+            <div ref={imgCScaleRef} style={{ width: "100%", height: "100%", transform: "translateY(-100%) scale(1.2)", willChange: "transform" }}>
               <ImageSlot bg={ROSE_DEEP} dark src={photos[2]} label={doctors[2].name.join(" ")} />
             </div>
           </div>

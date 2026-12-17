@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLenis } from "lenis/react";
+import { syncPlayback, useViewportActivity } from "./useViewportActivity";
 import ImageSlot from "./ImageSlot";
 import EchipaSection from "./EchipaSection";
 import ServicesSection from "./ServicesSection";
@@ -898,6 +899,8 @@ export default function CaracasHero({
   const rootRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const heroVideo = useRef<HTMLVideoElement>(null);
+  useViewportActivity(heroVideo, syncPlayback);
   const mediaWrapRef = useRef<HTMLDivElement>(null);
   const mediaInnerRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
@@ -1839,6 +1842,7 @@ export default function CaracasHero({
           >
             {/* eslint-disable-next-line jsx-a11y/media-has-caption -- decorative background video */}
             <video
+              ref={heroVideo}
               src="/hero.webm"
               autoPlay
               loop

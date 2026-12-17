@@ -2,6 +2,11 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
+import { useViewportActivity } from "./useViewportActivity";
+
+function syncReviews(rows: HTMLDivElement, active: boolean) {
+  rows.classList.toggle("cd-reviews-idle", !active);
+}
 
 /**
  * ReviewsSection — "Ce spun pacienții noștri": an INFINITE two-way marquee of
@@ -131,6 +136,8 @@ export default function ReviewsSection({
 }) {
   // pink marker sweep behind the accent once the title scrolls into view —
   // the same .cd-mark-wrap system as "Ce oferim?" / Rezultate
+  const marquee = useRef<HTMLDivElement>(null);
+  useViewportActivity(marquee, syncReviews);
   const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     const el = titleRef.current;
@@ -211,7 +218,7 @@ export default function ReviewsSection({
         </div>
 
         {/* ── the two marquee rows: ← top, bottom → ── */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "clamp(14px, 1.25vw, 22px)" }}>
+        <div ref={marquee} style={{ display: "flex", flexDirection: "column", gap: "clamp(14px, 1.25vw, 22px)" }}>
           {rows.map((row, ri) => (
             <div key={ri} className="cd-rev-marquee">
               <div className={ri === 0 ? "cd-rev-track" : "cd-rev-track cd-rev-track--rev"}>

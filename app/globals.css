@@ -482,6 +482,10 @@ button:hover > .cd-roll > span,
   animation: cd-rev-scroll 60s linear infinite;
   will-change: transform;
 }
+.cd-reviews-idle .cd-rev-track {
+  animation-play-state: paused;
+  will-change: auto;
+}
 .cd-rev-track--rev {
   animation-direction: reverse; /* the bottom row drifts the other way */
   animation-duration: 75s; /* slightly different speed reads organic */

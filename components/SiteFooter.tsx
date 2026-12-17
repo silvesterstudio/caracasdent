@@ -34,25 +34,26 @@ function Roll({ text }: { text: string }) {
 }
 
 export default function SiteFooter({ footer, serif }: { footer: FooterCopy; serif: string }) {
+  const capRef = useRef<HTMLDivElement>(null);
+  const fillRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const el = rootRef.current;
-    if (!el) return;
-    const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+    const cap = capRef.current;
+    const fill = fillRef.current;
+    if (!el || !cap || !fill) return;
+    let lastCurve = -1;
     const update = () => {
-      // Flatten the dome across the footer's ENTIRE reveal — from first
-      // appearing at the viewport bottom (top = vh) to resting at its settled
-      // position. For a footer SHORTER than the viewport the settled top is not
-      // 0 but `vh - height`, so the flatten span is min(vh, height): using the
-      // full available scroll range is what keeps it from finishing too early.
       const r = el.getBoundingClientRect();
       const vh = window.innerHeight;
       const span = Math.min(vh, r.height) || 1;
-      const p = cl((vh - r.top) / span);
-      const curve = ((1 - p) * DOME).toFixed(1);
-      el.style.borderTopLeftRadius = "50% " + curve + "px";
-      el.style.borderTopRightRadius = "50% " + curve + "px";
+      const progress = Math.max(0, Math.min(1, (vh - r.top) / span));
+      const curve = Math.round((1 - progress) * DOME * 10) / 10;
+      if (curve === lastCurve) return;
+      lastCurve = curve;
+      cap.style.transform = `scaleY(${curve / DOME})`;
+      fill.style.transform = `translateY(${curve}px)`;
     };
     return watchSectionScroll(el, update);
   }, []);
@@ -70,12 +71,22 @@ export default function SiteFooter({ footer, serif }: { footer: FooterCopy; seri
         position: "relative",
         zIndex: 5,
         marginTop: `-${DOME}px`,
-        background: FOOT_BG,
-        borderTopLeftRadius: "50% 130px",
-        borderTopRightRadius: "50% 130px",
-        willChange: "border-radius",
+        background: `linear-gradient(transparent ${DOME}px, ${FOOT_BG} ${DOME}px)`,
       }}
     >
+      {/* Only the top strip moves. The curved layer scales vertically and
+          overlaps the solid fill so fractional pixels cannot open a seam. */}
+      <div aria-hidden style={{ position: "absolute", inset: "0 0 auto", height: DOME + 1, overflow: "hidden", zIndex: -1 }}>
+        <div ref={capRef} style={{
+          position: "absolute", inset: "0 0 auto", height: DOME * 2,
+          background: FOOT_BG, borderRadius: "50% 50% 0 0 / 50% 50% 0 0",
+          transformOrigin: "top", willChange: "transform",
+        }} />
+        <div ref={fillRef} style={{
+          position: "absolute", inset: 0, background: FOOT_BG,
+          transform: `translateY(${DOME}px)`, willChange: "transform",
+        }} />
+      </div>
       <div className="cd-foot-logo">
         {/* logo tinted to blush (not pure white) via a mask, so it matches
             the site-wide no-white rule; aspect from the SVG viewBox 834×346 */}

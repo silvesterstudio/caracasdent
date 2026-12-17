@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { syncPlayback, useViewportActivity } from "./useViewportActivity";
 import ImageSlot from "./ImageSlot";
 
 /**
@@ -50,6 +51,22 @@ const CELL_VIDEOS: Record<number, string> = {
 };
 
 const FIRST_BATCH = 10; // cells shown initially (4 rows); the button reveals the rest
+
+function GalleryVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useViewportActivity(ref, syncPlayback);
+  return (
+    <video
+      ref={ref}
+      src={src}
+      muted
+      loop
+      playsInline
+      preload="metadata"
+      style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+    />
+  );
+}
 
 function Chips({ tags }: { tags: string[] }) {
   return (
@@ -184,15 +201,7 @@ export default function SmilesShowcase({
               const video = CELL_VIDEOS[i];
               return video ? (
                 <div key={i} className={i === 0 ? "cd-showcase-tall" : undefined} style={{ position: "relative", background: INK }}>
-                  <video
-                    src={video}
-                    muted
-                    loop
-                    autoPlay
-                    playsInline
-                    preload="metadata"
-                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                  />
+                  <GalleryVideo src={video} />
                   <Chips tags={tags} />
                 </div>
               ) : (
