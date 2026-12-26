@@ -70,7 +70,7 @@ export default function EchipaSection({
   photos: string[]; // per-doctor portrait
   candids: string[]; // per-doctor secondary "at work" shot for the right column
   serif: string;
-  dr1Ref: RefObject<HTMLDivElement>;
+  dr1Ref: RefObject<HTMLDivElement | null>;
 }) {
   // mobile (≤860): a FULL-SCREEN portrait filling the pinned frame, with the
   // name → short muted caption → that doctor's service rows stacked over its
