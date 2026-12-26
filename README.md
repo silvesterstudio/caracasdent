@@ -34,8 +34,13 @@ Images are placeholders via [`components/ImageSlot.tsx`](components/ImageSlot.ts
 ```bash
 npm install
 npm run dev                  # http://localhost:3000
-npm run build && npm run start   # test scroll performance on the production build
+npm run build && npx serve out   # test scroll performance on the production build
 ```
+
+## Deploy (Cloudflare Pages)
+
+The site is a static export: build command `npm run build`, output directory `out`,
+Node 22. No environment variables or server functions are needed.
 
 ## To finish
 
